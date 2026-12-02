@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IQ Guru (IQ ගුරු) | ශ්‍රී ලංකා රජයේ තරග විභාග IQ පුහුණු වේදිකාව - MSO, SLFS, SLAS</title>
 
-  <!-- Primary SEO Meta Tags (Indexable & Clean) -->
+  <!-- Primary SEO & Security Meta Tags -->
   <meta name="description" content="ශ්‍රී ලංකා රජයේ තරග විභාග (MSO, SLFS, පුස්තකාලයාධිපති, SLAS/SLEAS) සඳහා සිංහල IQ සිද්ධාන්ත, කෙටි ක්‍රම, Timed Model Papers සහ Weekly Scoreboard සහිත අංක 1 අධ්‍යාපනික වේදිකාව." />
   <meta name="keywords" content="IQ Guru, IQ ගුරු, Sri Lanka Government Exams, MSO 2026, SLFS 2026, SLAS IQ, Sinhala IQ Model Papers, රජයේ තරග විභාග, බුද්ධි පරීක්ෂණ" />
   <meta name="robots" content="index, follow" />
   <meta name="author" content="IQ Guru - IQ ගුරු" />
   <meta name="theme-color" content="#0B132B" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
   <link rel="canonical" href="https://iq-guru-web.vercel.app/" />
 
   <!-- Open Graph / Facebook Meta Tags -->
@@ -338,33 +340,29 @@
             <span class="text-[11px] font-bold text-slate-500 dark:text-slate-300">IQ ගුරු</span>
           </div>
           <div id="header-sub-badge" class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
-            <span>● Live Database</span>
+            <span>● Live Platform</span>
           </div>
         </div>
       </button>
 
       <!-- Right Controls: Theme Toggle, XP Badge, Admin (visible only to admin role), Sign Out -->
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <!-- Dark / Light Mode Toggle -->
         <button id="theme-toggle-btn" onclick="toggleTheme()" aria-label="Dark සහ Light Mode මාරු කරන්න" title="Dark / Light Mode"
           class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-midnight-800 dark:hover:bg-midnight-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm transition">
           <span id="theme-icon">☀️</span>
         </button>
 
-        <!-- XP Pill (Visible when logged in) -->
         <div id="header-xp-pill" class="hidden bg-amber-50 dark:bg-midnight-800 border border-amber-300 dark:border-gold-400/35 rounded-full px-2.5 py-1 items-center gap-1">
           <span class="text-amber-600 dark:text-gold-400 text-xs">⚡</span>
           <span id="header-xp" class="text-xs font-extrabold text-slate-900 dark:text-white">0 XP</span>
         </div>
 
-        <!-- Admin Button (Shown ONLY when user.role === 'admin') -->
         <button id="header-admin-btn" onclick="openAdminModal()" aria-label="Admin පාලන පුවරුව"
           class="hidden bg-midnight-900 hover:bg-midnight-700 dark:bg-midnight-700 dark:hover:bg-midnight-600 border border-gold-400/40 text-[11px] font-bold text-gold-400 px-2.5 py-1.5 rounded-xl transition items-center gap-1.5 relative">
           <span>Admin</span>
           <span id="admin-pending-dot" class="hidden w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
         </button>
 
-        <!-- Sign Out Button (Visible when logged in) -->
         <button id="header-logout-btn" onclick="handleLogout()" aria-label="ඉවත්වන්න (Sign Out)" title="Sign Out"
           class="hidden bg-slate-100 hover:bg-red-100 dark:bg-midnight-800 dark:hover:bg-red-950/60 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition">
           Logout
@@ -428,18 +426,281 @@
 
   </div>
 
-  <!-- Live Supabase + Application Script -->
+  <!-- Clean, Complete Live Supabase + Hardened Security Application Script -->
   <script>
     /*************************************************************************
-     * 1. LIVE SUPABASE CLIENT INITIALIZATION
+     * 1. SECURITY CONTROLS & LIVE SUPABASE CLIENT (PKCE + CSRF + REDIRECT GUARDS)
      *************************************************************************/
     const SUPABASE_URL = 'https://kucdvojqcfmrzwqunbvv.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt1Y2R2b2pxY2Ztcnp3cXVuYnZ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMDQ2MzYsImV4cCI6MjExMTc4MDYzNn0.AfFbRQDTyeNHApcSDUHgqBTdi8X2g6O0ES7dltbEhok';
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Strict Security Allowlists (Frozen to prevent runtime tampering)
+    const SECURITY_CONFIG = Object.freeze({
+      CANONICAL_APP_URL: 'https://iq-guru-web.vercel.app/',
+      ALLOWED_REDIRECT_ORIGINS: Object.freeze([
+        'https://iq-guru-web.vercel.app'
+      ]),
+      ALLOWED_DEV_HOSTS: Object.freeze(['localhost', '127.0.0.1']),
+      ALLOWED_REDIRECT_PATHS: Object.freeze(['/', '/index.html']),
+      DANGEROUS_REDIRECT_PARAMS: Object.freeze([
+        'redirect', 'redirect_to', 'redirect_uri', 'next', 'return',
+        'returnTo', 'return_url', 'continue', 'url', 'goto', 'dest'
+      ]),
+      OAUTH_INTENT_KEY: 'iq_guru_oauth_csrf_intent_v1',
+      OAUTH_INTENT_TTL_MS: 10 * 60 * 1000, // 10 minutes
+      AUTH_RATE_KEY: 'iq_guru_auth_rate_v1',
+      MAX_AUTH_FAILURES: 5,
+      AUTH_LOCKOUT_MS: 60 * 1000 // 60 seconds cooldown
+    });
+
+    let pendingSecurityAlert = null;
+
+    // 1A. HTML Entity Escaping (Prevents XSS in dynamic UI & toasts)
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 1B. Strict Redirect URI Validation (Blocks Unauthorized Origins, Schemes & Paths)
+    function getStrictRedirectUri() {
+      try {
+        const loc = window.location;
+        const isLocalDev = loc.protocol === 'http:' && SECURITY_CONFIG.ALLOWED_DEV_HOSTS.includes(loc.hostname);
+        const isAllowedProd = loc.protocol === 'https:' && SECURITY_CONFIG.ALLOWED_REDIRECT_ORIGINS.includes(loc.origin);
+
+        if (!isAllowedProd && !isLocalDev) {
+          return SECURITY_CONFIG.CANONICAL_APP_URL;
+        }
+
+        const safePath = SECURITY_CONFIG.ALLOWED_REDIRECT_PATHS.includes(loc.pathname)
+          ? loc.pathname
+          : '/';
+        const candidate = new URL(safePath, loc.origin);
+
+        if (candidate.username || candidate.password) {
+          return SECURITY_CONFIG.CANONICAL_APP_URL;
+        }
+        return candidate.origin + candidate.pathname;
+      } catch (e) {
+        return SECURITY_CONFIG.CANONICAL_APP_URL;
+      }
+    }
+
+    // 1C. Open Redirect & Phishing URL Validator
+    function validateSafeUrl(rawUrl, options = {}) {
+      const allowExternalHosts = Array.isArray(options.allowExternalHosts) ? options.allowExternalHosts : [];
+      if (typeof rawUrl !== 'string') return null;
+      const trimmed = rawUrl.trim();
+
+      // Block protocol-relative (//evil.com), backslash bypasses, control chars, and dangerous schemes
+      if (!trimmed || /^(\/\/|\\|[\x00-\x1f])/.test(trimmed) || trimmed.includes('\\')) {
+        return null;
+      }
+      if (/^(javascript|data|vbscript|file|blob):/i.test(trimmed)) {
+        return null;
+      }
+      try {
+        const parsed = new URL(trimmed, window.location.origin);
+        if (parsed.username || parsed.password) return null;
+
+        if (parsed.origin === window.location.origin) {
+          return parsed.href;
+        }
+        if (parsed.protocol !== 'https:') return null;
+        if (allowExternalHosts.includes(parsed.hostname)) {
+          return parsed.href;
+        }
+        return null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // 1D. Cryptographic OAuth CSRF State/Intent Validation (Prevents Login CSRF & Code Injection)
+    function generateCryptoNonce(bytes = 24) {
+      const arr = new Uint8Array(bytes);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function createOAuthCsrfIntent() {
+      const payload = JSON.stringify({
+        nonce: generateCryptoNonce(24),
+        origin: window.location.origin,
+        issuedAt: Date.now()
+      });
+      try { sessionStorage.setItem(SECURITY_CONFIG.OAUTH_INTENT_KEY, payload); } catch (e) {}
+      try { localStorage.setItem(SECURITY_CONFIG.OAUTH_INTENT_KEY, payload); } catch (e) {}
+    }
+
+    function consumeOAuthCsrfIntent() {
+      let raw = null;
+      try { raw = sessionStorage.getItem(SECURITY_CONFIG.OAUTH_INTENT_KEY); } catch (e) {}
+      if (!raw) {
+        try { raw = localStorage.getItem(SECURITY_CONFIG.OAUTH_INTENT_KEY); } catch (e) {}
+      }
+      // Single-use: immediately erase after reading to prevent replay attacks
+      try { sessionStorage.removeItem(SECURITY_CONFIG.OAUTH_INTENT_KEY); } catch (e) {}
+      try { localStorage.removeItem(SECURITY_CONFIG.OAUTH_INTENT_KEY); } catch (e) {}
+
+      if (!raw) return false;
+      try {
+        const parsed = JSON.parse(raw);
+        const isFresh = (Date.now() - Number(parsed.issuedAt || 0)) <= SECURITY_CONFIG.OAUTH_INTENT_TTL_MS;
+        const isSameOrigin = parsed.origin === window.location.origin;
+        const hasValidNonce = typeof parsed.nonce === 'string' && /^[a-f0-9]{48}$/.test(parsed.nonce);
+        return Boolean(isFresh && isSameOrigin && hasValidNonce);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function scrubUrlParameters(keysToRemove = [], clearSensitiveHash = false) {
+      try {
+        if (window.location.protocol === 'blob:') return;
+        const url = new URL(window.location.href);
+        let modified = false;
+        keysToRemove.forEach(k => {
+          if (url.searchParams.has(k)) {
+            url.searchParams.delete(k);
+            modified = true;
+          }
+        });
+        if (clearSensitiveHash && /(access_token|refresh_token|provider_token|error)=/i.test(url.hash)) {
+          url.hash = '';
+          modified = true;
+        }
+        if (modified) {
+          const qs = url.searchParams.toString();
+          history.replaceState(null, '', url.pathname + (qs ? '?' + qs : '') + url.hash);
+        }
+      } catch (e) { console.error('URL scrub skipped:', e); }
+    }
+
+    // 1E. Pre-Auth Guard (Runs BEFORE Supabase SDK initializes to block Open Redirects & CSRF)
+    function enforcePreAuthSecurityGuards() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+
+        // Block Open Redirect / Phishing query parameters
+        const blockedParams = [];
+        SECURITY_CONFIG.DANGEROUS_REDIRECT_PARAMS.forEach(param => {
+          if (params.has(param)) {
+            const val = params.get(param) || '';
+            if (!validateSafeUrl(val, { allowExternalHosts: [] })) {
+              blockedParams.push(param);
+            }
+          }
+        });
+        if (blockedParams.length > 0) {
+          scrubUrlParameters(blockedParams, false);
+          pendingSecurityAlert = '🛡️ අනාරක්ෂිත Redirect සබැඳියක් (Phishing Attempt) අවහිර කරන ලදී.';
+        }
+
+        // Scrub OAuth provider error parameters cleanly
+        if (params.has('error') || params.has('error_description')) {
+          scrubUrlParameters(['error', 'error_code', 'error_description', 'state'], true);
+          pendingSecurityAlert = 'Google පිවිසුම අවලංගු විය. කරුණාකර නැවත උත්සාහ කරන්න.';
+        }
+
+        // Enforce OAuth CSRF State/Intent validation before PKCE ?code= exchange
+        if (params.has('code')) {
+          const validCsrf = consumeOAuthCsrfIntent();
+          if (!validCsrf) {
+            scrubUrlParameters(['code', 'state'], true);
+            pendingSecurityAlert = '🛡️ ආරක්ෂක පරීක්ෂාව (OAuth CSRF State Validation) අසාර්ථකයි. කරුණාකර නැවත Google මගින් පිවිසෙන්න.';
+          }
+        }
+      } catch (e) { console.error('Pre-auth guard error:', e); }
+    }
+
+    // 1F. Brute-Force Login Rate Limiting
+    function getAuthRateState() {
+      try {
+        return JSON.parse(sessionStorage.getItem(SECURITY_CONFIG.AUTH_RATE_KEY)) || { failures: 0, lockedUntil: 0 };
+      } catch (e) {
+        return { failures: 0, lockedUntil: 0 };
+      }
+    }
+
+    function checkAuthRateLimit() {
+      const rec = getAuthRateState();
+      if (rec.lockedUntil && Date.now() < rec.lockedUntil) {
+        const waitSec = Math.ceil((rec.lockedUntil - Date.now()) / 1000);
+        return { allowed: false, waitSec };
+      }
+      return { allowed: true, waitSec: 0 };
+    }
+
+    function recordAuthFailure() {
+      const rec = getAuthRateState();
+      const failures = (rec.failures || 0) + 1;
+      const lockedUntil = failures >= SECURITY_CONFIG.MAX_AUTH_FAILURES
+        ? Date.now() + SECURITY_CONFIG.AUTH_LOCKOUT_MS
+        : 0;
+      try {
+        sessionStorage.setItem(SECURITY_CONFIG.AUTH_RATE_KEY, JSON.stringify({
+          failures: lockedUntil ? 0 : failures,
+          lockedUntil
+        }));
+      } catch (e) {}
+    }
+
+    function clearAuthFailures() {
+      try { sessionStorage.removeItem(SECURITY_CONFIG.AUTH_RATE_KEY); } catch (e) {}
+    }
+
+    // 1G. UTM, CSV Formula Injection & Binary Image Magic-Byte Validators
+    function sanitizeUtmValue(val, fallback) {
+      if (!val || typeof val !== 'string') return fallback;
+      const cleaned = val.replace(/[^a-zA-Z0-9_\-\s/]/g, '').trim().slice(0, 64);
+      return cleaned || fallback;
+    }
+
+    function sanitizeCsvCell(val) {
+      const str = String(val ?? '').trim();
+      return /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+    }
+
+    async function validateImageMagicBytes(file) {
+      const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedMimes.includes(file.type)) return false;
+      try {
+        const buf = await file.slice(0, 12).arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const isJpeg = bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF;
+        const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
+        const isWebp = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+          && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+        return isJpeg || isPng || isWebp;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Execute Pre-Auth Guards BEFORE initializing Supabase SDK
+    enforcePreAuthSecurityGuards();
+
+    // Initialize Supabase Client with PKCE OAuth Flow
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        flowType: 'pkce',
+        detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    });
 
     /*************************************************************************
-     * 2. CURRICULUM, VERIFIED QUESTION BANK & FAQ DATA
+     * 2. CURRICULUM, VERIFIED QUESTION BANK, FAQ & BANK ACCOUNTS DATA
      *************************************************************************/
     const UPDATED_DATE_LABEL = 'යාවත්කාලීන කළේ: 2026 දෙසැම්බර්';
     const EXAM_OPTIONS = ['MSO 2026', 'SLFS 2026', 'පුස්තකාලයාධිපති', 'SLAS / SLEAS', 'General IQ'];
@@ -455,7 +716,7 @@
       },
       {
         q: 'බැංකු රිසිට්පත (Bank Slip) යොමු කළ පසු කොපමණ වේලාවකින් PRO සක්‍රිය වේද?',
-        a: 'ඔබ රිසිට්පත Upload කළ පසු සාමාන්‍යයෙන් විනාඩි 15ත් පැය 1ත් අතර කාලයකදී Admin මගින් පරීක්ෂා කර PRO සක්‍රිය කෙරේ.'
+        a: 'ඔබ රිසිට්පත Upload කළ පසු සාමාන්‍යයෙන් විනාඩි 15ත් පැය 1ත් අතර කාලයකදී Admin මගින් පරීක්ෂා කර PRO සක්‍රිය කෙරේ. හදිසි අවශ්‍යතාවකදී WhatsApp (070 252 9347) හරහා දැනුම් දිය හැක.'
       },
       {
         q: 'ජංගම දුරකථනයෙන් සහ පරිගණකයෙන් (Laptop) දෙකෙන්ම භාවිතා කළ හැකිද?',
@@ -791,11 +1052,11 @@
     ];
 
     const FALLBACK_LEADERBOARD = [
-      { id: 'u1', nickname: 'Kavinda_SLAS', exam: 'SLAS / SLEAS', accuracy: 94, avgSpeed: 42, xp: 680 },
-      { id: 'u2', nickname: 'Nethmi_MSO', exam: 'MSO 2026', accuracy: 91, avgSpeed: 46, xp: 610 },
-      { id: 'u3', nickname: 'Dilshan_SLFS', exam: 'SLFS 2026', accuracy: 88, avgSpeed: 49, xp: 540 },
-      { id: 'u4', nickname: 'Sachini_Lib', exam: 'පුස්තකාලයාධිපති', accuracy: 86, avgSpeed: 52, xp: 470 },
-      { id: 'u5', nickname: 'Tharindu_Matara', exam: 'MSO 2026', accuracy: 83, avgSpeed: 53, xp: 410 }
+      { id: 'f1', nickname: 'Kavinda_SLAS', exam: 'SLAS / SLEAS', accuracy: 94, avgSpeed: 42, xp: 680, isMe: false },
+      { id: 'f2', nickname: 'Nethmi_MSO', exam: 'MSO 2026', accuracy: 91, avgSpeed: 46, xp: 610, isMe: false },
+      { id: 'f3', nickname: 'Dilshan_SLFS', exam: 'SLFS 2026', accuracy: 88, avgSpeed: 49, xp: 540, isMe: false },
+      { id: 'f4', nickname: 'Sachini_Lib', exam: 'පුස්තකාලයාධිපති', accuracy: 86, avgSpeed: 52, xp: 470, isMe: false },
+      { id: 'f5', nickname: 'Tharindu_Matara', exam: 'MSO 2026', accuracy: 83, avgSpeed: 53, xp: 410, isMe: false }
     ];
 
     const BANK_ACCOUNTS = [
@@ -806,15 +1067,15 @@
     ];
 
     /*************************************************************************
-     * 3. LIVE APPLICATION STATE & THEME
+     * 3. APPLICATION STATE, THEME & UTM PERSISTENCE
      *************************************************************************/
-    const MISTAKE_STORAGE_KEY = 'iq_guru_live_mistakes_v1';
     const THEME_KEY = 'iq_guru_theme';
     const UTM_KEY = 'iq_guru_utm_data';
+    const MISTAKES_KEY = 'iq_guru_local_mistakes_v1';
 
-    let appState = {
-      authLoading: true,
+    const appState = {
       session: null,
+      authLoading: true,
       user: {
         id: null,
         email: '',
@@ -836,49 +1097,49 @@
       adminStats: { totalUsers: 0, activePro: 0 }
     };
 
+    // UI Runtime State
     let currentTab = 'dashboard';
     let is404Route = false;
     let authMode = 'signin'; // 'signin' | 'signup'
     let showPassword = false;
 
-    // Theory & Search State
     let activeTopicId = null;
     let activeTopicSubTab = 'theory';
     let topicSearchQuery = '';
     let searchDebounceTimer = null;
     let practiceAnswers = {};
 
-    // Pagination & Filters
     let rankFilter = 'සියලුම';
     let rankPage = 1;
     const RANKS_PER_PAGE = 5;
     let mistakePage = 1;
     const MISTAKES_PER_PAGE = 3;
 
-    // Pricing & Slip Upload State (Rs. 900 & Rs. 2,200)
     let selectedPlanType = '3month'; // 'monthly' | '3month'
     let selectedPayMethod = 'bank'; // 'bank' | 'payhere'
     let selectedSlipFile = null;
     let uploadedSlipPreviewUrl = null;
     let isSubmittingSlip = false;
 
-    // Exam Runtime State
     let activeExam = null;
     let examTimerInterval = null;
 
     function loadLocalMistakes() {
       try {
-        return JSON.parse(localStorage.getItem(MISTAKE_STORAGE_KEY)) || [];
-      } catch (e) { return []; }
+        const raw = localStorage.getItem(MISTAKES_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
     }
 
     function saveLocalMistakes() {
       try {
-        localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify(appState.mistakeBank));
+        localStorage.setItem(MISTAKES_KEY, JSON.stringify(appState.mistakeBank));
       } catch (e) { console.error(e); }
     }
 
-    // Silent UTM Parameter Capture
     function captureUtmParams() {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -887,9 +1148,9 @@
         const utmCampaign = params.get('utm_campaign');
         if (utmSource || utmCampaign || utmMedium) {
           localStorage.setItem(UTM_KEY, JSON.stringify({
-            source: utmSource || 'Direct',
-            medium: utmMedium || 'none',
-            campaign: utmCampaign || 'organic',
+            source: sanitizeUtmValue(utmSource, 'Direct'),
+            medium: sanitizeUtmValue(utmMedium, 'none'),
+            campaign: sanitizeUtmValue(utmCampaign, 'organic'),
             capturedAt: new Date().toLocaleString('si-LK')
           }));
         } else if (!localStorage.getItem(UTM_KEY)) {
@@ -905,13 +1166,12 @@
 
     function getUtmData() {
       try {
-        return JSON.parse(localStorage.getItem(UTM_KEY)) || { source: 'Direct', campaign: 'none' };
+        return JSON.parse(localStorage.getItem(UTM_KEY)) || { source: 'Direct', campaign: 'organic' };
       } catch (e) {
-        return { source: 'Direct', campaign: 'none' };
+        return { source: 'Direct', campaign: 'organic' };
       }
     }
 
-    // Dark / Light Mode Persistence
     function initTheme() {
       const saved = localStorage.getItem(THEME_KEY) || 'dark';
       applyTheme(saved);
@@ -930,7 +1190,7 @@
         if (icon) icon.textContent = '☀️';
         if (metaTheme) metaTheme.setAttribute('content', '#0B132B');
       }
-      localStorage.setItem(THEME_KEY, mode);
+      try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
     }
 
     function toggleTheme() {
@@ -940,20 +1200,19 @@
     }
 
     /*************************************************************************
-     * 4. SUPABASE DATA SYNC & AUTHENTICATION HANDLERS
+     * 4. LIVE SUPABASE AUTHENTICATION & DATA SYNC
      *************************************************************************/
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
     async function initSupabaseAuth() {
       try {
+        if (pendingSecurityAlert) {
+          showToast(pendingSecurityAlert, 'error', 5500);
+          pendingSecurityAlert = null;
+        }
+
         const { data: { session }, error } = await sb.auth.getSession();
+        // Scrub any residual OAuth PKCE code or token fragment from browser history
+        scrubUrlParameters(['code', 'state'], true);
+
         if (error) console.error('Session error:', error);
         if (session) {
           await handleSignedInSession(session);
@@ -965,6 +1224,7 @@
 
         sb.auth.onAuthStateChange(async (event, newSession) => {
           if (event === 'SIGNED_IN' && newSession) {
+            scrubUrlParameters(['code', 'state'], true);
             await handleSignedInSession(newSession);
           } else if (event === 'SIGNED_OUT') {
             resetSessionState();
@@ -1022,7 +1282,7 @@
             .from('profiles')
             .upsert({
               id: uid,
-              nickname: metaName,
+              nickname: metaName.slice(0, 32),
               target_exam: session.user.user_metadata?.target_exam || 'MSO 2026',
               utm_source: utm.source,
               utm_campaign: utm.campaign
@@ -1090,6 +1350,18 @@
       }
     }
 
+    async function syncProfileSafeUpdate(fields) {
+      if (!appState.user.id) return;
+      try {
+        await sb
+          .from('profiles')
+          .update({ ...fields, updated_at: new Date().toISOString() })
+          .eq('id', appState.user.id);
+      } catch (e) {
+        console.error('Profile sync error:', e);
+      }
+    }
+
     async function fetchUserExamAttempts(uid) {
       try {
         const { data } = await sb
@@ -1124,38 +1396,32 @@
             id: row.user_id,
             nickname: row.nickname || 'Student_SL',
             exam: row.target_exam || 'General IQ',
+            xp: Number(row.xp_points) || 0,
             accuracy: Number(row.avg_accuracy) || 0,
             avgSpeed: Number(row.avg_speed) || 55,
-            xp: Number(row.xp_points) || 0,
             isMe: row.user_id === appState.user.id
           }));
         }
       } catch (e) {
-        console.error('Leaderboard RPC fallback:', e);
+        console.error('Leaderboard load skipped:', e);
       }
-    }
-
-    async function syncProfileSafeUpdate(fields) {
-      if (!appState.user.id) return;
-      try {
-        const { error } = await sb
-          .from('profiles')
-          .update({ ...fields, updated_at: new Date().toISOString() })
-          .eq('id', appState.user.id);
-        if (error) console.error('Profile update error:', error);
-      } catch (e) { console.error(e); }
     }
 
     async function handleGoogleLogin() {
       try {
-        showToast('Google ගිණුම වෙත යොමු වෙමින් පවතී...', 'info', 2500);
-        const redirectTo = window.location.protocol.startsWith('http')
-          ? window.location.origin + window.location.pathname
-          : 'https://iq-guru-web.vercel.app/';
+        // Strict Redirect URI Validation + Cryptographic CSRF Intent Creation
+        const strictRedirectUri = getStrictRedirectUri();
+        createOAuthCsrfIntent();
+        showToast('ආරක්ෂිත Google PKCE පිවිසුම වෙත යොමු වෙමින් පවතී...', 'info', 2500);
 
         const { error } = await sb.auth.signInWithOAuth({
           provider: 'google',
-          options: { redirectTo }
+          options: {
+            redirectTo: strictRedirectUri,
+            queryParams: {
+              prompt: 'select_account'
+            }
+          }
         });
         if (error) throw error;
       } catch (err) {
@@ -1166,11 +1432,23 @@
 
     async function handleEmailAuth(e) {
       if (e) e.preventDefault();
+
+      // Brute-force / Credential Stuffing Rate Limit Guard
+      const rate = checkAuthRateLimit();
+      if (!rate.allowed) {
+        showToast(`🛡️ ආරක්ෂාව සඳහා තත්පර ${rate.waitSec}ක් රැඳී සිට නැවත උත්සාහ කරන්න.`, 'error', 4000);
+        return;
+      }
+
       const email = (document.getElementById('auth-email')?.value || '').trim();
       const password = (document.getElementById('auth-password')?.value || '').trim();
 
-      if (!email || !email.includes('@')) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         showToast('කරුණාකර නිවැරදි Email ලිපිනයක් ඇතුළත් කරන්න.', 'error');
+        return;
+      }
+      if (authMode === 'signup' && password.length < 8) {
+        showToast('නව ගිණුමක් සඳහා මුරපදය අවම වශයෙන් අක්ෂර 8ක් විය යුතුය.', 'error');
         return;
       }
       if (password.length < 6) {
@@ -1183,18 +1461,21 @@
 
       try {
         if (authMode === 'signup') {
-          const nickname = (document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0];
-          const targetExam = document.getElementById('auth-exam')?.value || 'MSO 2026';
+          const nickname = ((document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0]).slice(0, 32);
+          const examSelect = document.getElementById('auth-exam')?.value;
+          const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
 
           const { data, error } = await sb.auth.signUp({
             email,
             password,
             options: {
+              emailRedirectTo: getStrictRedirectUri(),
               data: { nickname, target_exam: targetExam }
             }
           });
           if (error) throw error;
 
+          clearAuthFailures();
           if (data?.session) {
             showToast(`ආයුබෝවන් ${nickname}! ගිණුම සාර්ථකව සැකසුණා.`, 'success');
           } else {
@@ -1205,11 +1486,13 @@
         } else {
           const { error } = await sb.auth.signInWithPassword({ email, password });
           if (error) throw error;
+          clearAuthFailures();
           showToast('සාර්ථකව පිවිසුණා! 🎉', 'success');
         }
       } catch (err) {
         console.error(err);
-        showToast(err.message || 'පිවිසීම අසාර්ථකයි. විස්තර නැවත පරීක්ෂා කරන්න.', 'error', 4000);
+        recordAuthFailure();
+        showToast('පිවිසීම අසාර්ථකයි. Email සහ මුරපදය නැවත පරීක්ෂා කරන්න.', 'error', 4000);
         if (btn) {
           btn.disabled = false;
           btn.textContent = authMode === 'signup' ? 'නොමිලේ ගිණුම සාදන්න →' : 'පිවිසෙන්න (Sign In) →';
@@ -1233,7 +1516,7 @@
 
     async function confirmLogoutNow() {
       closeModal();
-      await sb.auth.signOut();
+      try { await sb.auth.signOut(); } catch (e) { console.error(e); }
       resetSessionState();
       showToast('ඔබ සාර්ථකව ඉවත් වුණා.', 'info');
       renderApp();
@@ -1299,12 +1582,14 @@
     function openModal(htmlContent) {
       const overlay = document.getElementById('modal-overlay');
       const box = document.getElementById('modal-box');
+      if (!overlay || !box) return;
       box.innerHTML = htmlContent;
       overlay.classList.remove('hidden');
     }
 
     function closeModal() {
-      document.getElementById('modal-overlay').classList.add('hidden');
+      const overlay = document.getElementById('modal-overlay');
+      if (overlay) overlay.classList.add('hidden');
     }
 
     function addMistake(qObj) {
@@ -1326,12 +1611,13 @@
     function getCombinedLeaderboard() {
       const real = appState.liveLeaderboard || [];
       if (real.length >= 3) {
-        return [...real].sort((a, b) => b.xp - a.xp);
+        return real.map(r => r.isMe ? { ...r, nickname: `${r.nickname} (ඔබ)` } : r)
+          .sort((a, b) => b.xp - a.xp);
       }
       const stats = getAggregatedStats();
       const meEntry = {
         id: appState.user.id || 'me',
-        nickname: appState.user.nickname + ' (ඔබ)',
+        nickname: `${appState.user.nickname} (ඔබ)`,
         exam: appState.user.targetExam,
         accuracy: stats.accuracy || 0,
         avgSpeed: stats.avgSpeed || 55,
@@ -1339,7 +1625,7 @@
         isMe: true
       };
       const merged = [
-        ...real.map(r => r.isMe ? { ...r, nickname: r.nickname + ' (ඔබ)' } : r),
+        ...real.map(r => r.isMe ? { ...r, nickname: `${r.nickname} (ඔබ)` } : r),
         ...(real.some(r => r.isMe) ? [] : [meEntry]),
         ...FALLBACK_LEADERBOARD
       ];
@@ -1355,7 +1641,7 @@
     function renderSkeletonView(label = 'Supabase වෙතින් දත්ත පූරණය වෙමින් පවතී...') {
       return `
         <div class="p-4 space-y-4">
-          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center pt-2">${label}</div>
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center pt-2">${escapeHtml(label)}</div>
           <div class="skeleton h-28 rounded-3xl w-full"></div>
           <div class="grid grid-cols-2 gap-3">
             <div class="skeleton h-20 rounded-2xl"></div>
@@ -1431,7 +1717,6 @@
 
     function checkHashRoute() {
       const h = window.location.hash;
-      // Ignore Supabase OAuth callback hashes containing access_token / error
       if (h && (h.includes('access_token=') || h.includes('refresh_token=') || h.includes('type=recovery'))) {
         is404Route = false;
         return;
@@ -1563,7 +1848,7 @@
         main.innerHTML = renderSkeletonView();
         updateHeaderUI();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => renderApp(), 150);
+        setTimeout(() => renderApp(), 140);
       } else {
         renderApp();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1628,7 +1913,6 @@
     function renderLandingLogin() {
       return `
         <div class="px-4 sm:px-6 py-6 space-y-6 animate-fade-up">
-          <!-- Hero Section (Strictly ONE H1) -->
           <section class="text-center">
             <span class="inline-flex items-center gap-1.5 bg-amber-100 dark:bg-gold-400/15 border border-amber-300 dark:border-gold-400/35 text-amber-800 dark:text-gold-400 text-[11px] font-bold px-3 py-1 rounded-full mb-3">
               <span>🇱🇰</span><span>ශ්‍රී ලංකා රජයේ තරග විභාග වේදිකාව</span>
@@ -1659,7 +1943,6 @@
             </div>
           </section>
 
-          <!-- Live Authentication Card (Google OAuth + Email/Password) -->
           <section class="surface-card rounded-3xl p-5 sm:p-6 max-w-md mx-auto">
             <h2 class="text-base font-extrabold text-slate-900 dark:text-white text-center">
               ${authMode === 'signup' ? 'නොමිලේ ගිණුමක් අරඹන්න' : 'ඔබගේ ගිණුමට පිවිසෙන්න'}
@@ -1668,7 +1951,6 @@
               තත්පර 5න් Google ගිණුමෙන් පිවිසෙන්න — කිසිදු ගෙවීමක් නොමැතිව අත්හදා බලන්න.
             </p>
 
-            <!-- 1-Click Google Sign-In Button -->
             <button onclick="handleGoogleLogin()"
               class="w-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 font-extrabold text-sm py-3 px-4 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2.5">
               <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -1686,7 +1968,6 @@
               <div class="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
             </div>
 
-            <!-- Sign In / Sign Up Switch -->
             <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-midnight-950 p-1 rounded-xl mb-3.5">
               <button type="button" onclick="authMode='signin'; renderApp();" class="py-1.5 rounded-lg text-xs font-extrabold transition ${authMode === 'signin' ? 'bg-white dark:bg-midnight-700 text-slate-900 dark:text-gold-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}">
                 පිවිසෙන්න (Sign In)
@@ -1700,7 +1981,7 @@
               ${authMode === 'signup' ? `
                 <div>
                   <label for="auth-nickname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ඔබගේ නම / Nickname</label>
-                  <input id="auth-nickname" type="text" required placeholder="උදා: Kasun_MSO"
+                  <input id="auth-nickname" type="text" required maxlength="32" placeholder="උදා: Kasun_MSO"
                     class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
                 </div>
                 <div>
@@ -1713,14 +1994,14 @@
 
               <div>
                 <label for="auth-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email ලිපිනය</label>
-                <input id="auth-email" type="email" required placeholder="you@gmail.com"
+                <input id="auth-email" type="email" required autocomplete="email" placeholder="you@gmail.com"
                   class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
               </div>
 
               <div>
                 <label for="auth-password" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">මුරපදය (Password)</label>
                 <div class="relative">
-                  <input id="auth-password" type="${showPassword ? 'text' : 'password'}" required minlength="6" placeholder="අවම අක්ෂර 6ක්"
+                  <input id="auth-password" type="${showPassword ? 'text' : 'password'}" required minlength="${authMode === 'signup' ? 8 : 6}" autocomplete="${authMode === 'signup' ? 'new-password' : 'current-password'}" placeholder="${authMode === 'signup' ? 'අවම අක්ෂර 8ක්' : 'අවම අක්ෂර 6ක්'}"
                     class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
                   <button type="button" onclick="togglePasswordVisibility()" aria-label="මුරපදය පෙන්වන්න"
                     class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 hover:text-slate-800 dark:hover:text-white">
@@ -1736,11 +2017,10 @@
             </form>
 
             <p class="text-[10px] text-slate-500 dark:text-slate-400 text-center mt-3.5">
-              🔒 Supabase ආරක්ෂිත පිවිසුම — ඔබගේ දත්ත සම්පූර්ණයෙන්ම ආරක්ෂිතයි.
+              🛡️ PKCE OAuth + CSRF ආරක්ෂිත පිවිසුම — ඔබගේ දත්ත සම්පූර්ණයෙන්ම ආරක්ෂිතයි.
             </p>
           </section>
 
-          <!-- Pricing Teaser -->
           <section class="surface-subtle rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div>
               <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">සරල, අවංක Prepaid සැලසුම් (Auto-Charge නැත)</h2>
@@ -1749,7 +2029,7 @@
               </p>
             </div>
             <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1 rounded-full shrink-0">
-              Bank Slip / PayHere
+              Bank Slip / WhatsApp
             </span>
           </section>
 
@@ -1775,7 +2055,6 @@
 
       return `
         <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
-          <!-- Greeting & Target Exam -->
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <p class="text-xs text-slate-500 dark:text-slate-400">ආයුබෝවන් 👋</p>
@@ -1793,7 +2072,6 @@
             </div>
           </div>
 
-          <!-- Level & XP Progress Card -->
           <section class="surface-card rounded-3xl p-4 gold-glow">
             <div class="flex items-center justify-between mb-2">
               <div>
@@ -1813,7 +2091,6 @@
             </div>
           </section>
 
-          <!-- Performance Stats -->
           <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div class="surface-subtle rounded-2xl p-3">
               <div class="text-[11px] text-slate-500 dark:text-slate-400">සම්පූර්ණ පත්‍ර</div>
@@ -1835,7 +2112,6 @@
             </button>
           </section>
 
-          <!-- Quick Action Cards -->
           <section class="space-y-3">
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">ඉක්මන් පුහුණු අංග</h2>
 
@@ -1915,12 +2191,12 @@
           </div>
           <div>
             <label for="edit-nick" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nickname (Scoreboard හි පෙනෙන නම)</label>
-            <input id="edit-nick" type="text" value="${escapeHtml(appState.user.nickname)}"
+            <input id="edit-nick" type="text" maxlength="32" value="${escapeHtml(appState.user.nickname)}"
               class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
           </div>
           <div>
             <label for="edit-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">WhatsApp / දුරකථන අංකය (විකල්ප)</label>
-            <input id="edit-phone" type="tel" value="${escapeHtml(appState.user.phone)}" placeholder="07X XXX XXXX"
+            <input id="edit-phone" type="tel" maxlength="15" value="${escapeHtml(appState.user.phone)}" placeholder="07X XXX XXXX"
               class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
           </div>
           <div>
@@ -1937,9 +2213,10 @@
     }
 
     async function saveProfileEdits() {
-      const nick = (document.getElementById('edit-nick')?.value || '').trim() || appState.user.nickname;
-      const phone = (document.getElementById('edit-phone')?.value || '').trim();
-      const exam = document.getElementById('edit-exam')?.value || appState.user.targetExam;
+      const nick = ((document.getElementById('edit-nick')?.value || '').trim() || appState.user.nickname).slice(0, 32);
+      const phone = (document.getElementById('edit-phone')?.value || '').replace(/[^0-9+\s-]/g, '').trim().slice(0, 15);
+      const examSelect = document.getElementById('edit-exam')?.value;
+      const exam = EXAM_OPTIONS.includes(examSelect) ? examSelect : appState.user.targetExam;
 
       appState.user.nickname = nick;
       appState.user.phone = phone;
@@ -1976,11 +2253,11 @@
             <span class="text-xs font-extrabold text-amber-700 dark:text-gold-400">⚡ Daily Challenge (${dailyIndex + 1}/${DAILY_SPRINT_QUESTIONS.length})</span>
             <button onclick="closeModal()" aria-label="වසන්න" class="text-slate-400 hover:text-slate-900 dark:hover:text-white">✕</button>
           </div>
-          <p class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-4">${q.q}</p>
+          <p class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-4">${escapeHtml(q.q)}</p>
           <div class="space-y-2.5">
             ${q.options.map((opt, idx) => `
               <button onclick="answerDaily(${idx})" class="w-full text-left surface-subtle hover:border-amber-500 dark:hover:border-gold-400 rounded-xl px-4 py-3 text-sm text-slate-800 dark:text-slate-100 transition">
-                <span class="font-extrabold text-amber-700 dark:text-gold-400 mr-2">${['A', 'B', 'C', 'D'][idx]}.</span> ${opt}
+                <span class="font-extrabold text-amber-700 dark:text-gold-400 mr-2">${['A', 'B', 'C', 'D'][idx]}.</span> ${escapeHtml(opt)}
               </button>
             `).join('')}
           </div>
@@ -2001,7 +2278,9 @@
         appState.user.xp += bonusXp;
         appState.user.dailyChallengeDone = true;
         if (appState.user.id) {
-          localStorage.setItem(`iq_daily_${appState.user.id}_${new Date().toDateString()}`, '1');
+          try {
+            localStorage.setItem(`iq_daily_${appState.user.id}_${new Date().toDateString()}`, '1');
+          } catch (e) {}
         }
         await syncProfileSafeUpdate({ xp_points: appState.user.xp });
         updateHeaderUI();
@@ -2280,7 +2559,9 @@
 
     async function handlePracticeAnswer(qId, selectedIdx) {
       const topic = IQ_TOPICS.find(t => t.id === activeTopicId);
+      if (!topic) return;
       const q = topic.practice.find(item => item.id === qId);
+      if (!q) return;
       practiceAnswers[qId] = selectedIdx;
 
       if (selectedIdx === q.correct) {
@@ -2397,8 +2678,9 @@
     }
 
     function formatTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
+      const safe = Math.max(0, sec);
+      const m = Math.floor(safe / 60);
+      const s = safe % 60;
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
@@ -2575,7 +2857,6 @@
         date: new Date().toLocaleDateString('si-LK')
       });
 
-      // Save XP & Exam Attempt to Live Supabase
       await syncProfileSafeUpdate({ xp_points: appState.user.xp });
       if (appState.user.id) {
         try {
@@ -2826,7 +3107,6 @@
             </div>
           ` : ''}
 
-          <!-- Pricing Plans: Rs. 900 & Rs. 2,200 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button onclick="selectedPlanType='monthly'; renderApp();"
               class="text-left rounded-2xl p-4 border transition ${selectedPlanType === 'monthly' ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
@@ -2854,7 +3134,6 @@
             </button>
           </div>
 
-          <!-- Payment Method Switch -->
           <div class="grid grid-cols-2 gap-1.5 bg-slate-200 dark:bg-midnight-950 p-1 rounded-2xl">
             <button onclick="selectedPayMethod='bank'; renderApp();" class="py-2.5 rounded-xl text-xs font-extrabold transition ${selectedPayMethod === 'bank' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
               🏦 Bank Slip Upload
@@ -2905,10 +3184,9 @@
                 </button>
               </div>
 
-              <!-- Real File Upload to Private Supabase Storage -->
               <div>
-                <label for="slip-file-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">රිසිට්පතේ ඡායාරූපය (JPG / PNG — උපරිම 5MB)</label>
-                <input id="slip-file-input" type="file" accept="image/*" onchange="handleSlipFileChange(event)"
+                <label for="slip-file-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">රිසිට්පතේ ඡායාරූපය (JPG / PNG / WEBP — උපරිම 5MB)</label>
+                <input id="slip-file-input" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleSlipFileChange(event)"
                   class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 dark:file:bg-midnight-700 file:text-amber-800 dark:file:text-gold-400 bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
                 ${uploadedSlipPreviewUrl ? `
                   <div class="mt-2.5 rounded-xl overflow-hidden border border-amber-400/50">
@@ -2930,11 +3208,19 @@
       `;
     }
 
-    function handleSlipFileChange(event) {
+    async function handleSlipFileChange(event) {
       const file = event.target.files[0];
       if (!file) return;
       if (file.size > 5 * 1024 * 1024) {
         showToast('ඡායාරූපය 5MB ට වඩා අඩු විය යුතුය.', 'error');
+        event.target.value = '';
+        return;
+      }
+      // Binary Magic-Byte Verification (Blocks disguised HTML/SVG/Script uploads)
+      const isRealImage = await validateImageMagicBytes(file);
+      if (!isRealImage) {
+        showToast('🛡️ වලංගු JPG, PNG හෝ WEBP ඡායාරූපයක් පමණක් තෝරන්න.', 'error', 4000);
+        event.target.value = '';
         return;
       }
       selectedSlipFile = file;
@@ -2954,32 +3240,30 @@
       renderApp();
 
       const is3m = selectedPlanType === '3month';
-      const ext = (selectedSlipFile.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
-      // Storage path MUST start with auth.uid() to satisfy RLS policy
+      const mimeExtMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+      const ext = mimeExtMap[selectedSlipFile.type] || 'jpg';
+      // Path MUST start with auth.uid() to match private bucket RLS
       const storagePath = `${appState.user.id}/${Date.now()}_slip.${ext}`;
 
       try {
-        // 1. Upload image to private 'bank-slips' bucket
         const { error: uploadErr } = await sb.storage
           .from('bank-slips')
-          .upload(storagePath, selectedSlipFile, { upsert: false });
-
+          .upload(storagePath, selectedSlipFile, {
+            contentType: selectedSlipFile.type,
+            upsert: false
+          });
         if (uploadErr) throw uploadErr;
 
-        // 2. Insert record into public.payment_slips
-        const { error: insertErr } = await sb
-          .from('payment_slips')
-          .insert({
-            user_id: appState.user.id,
-            plan_type: is3m ? '3month_2200' : 'monthly_900',
-            amount_lkr: is3m ? 2200 : 900,
-            duration_days: is3m ? 90 : 30,
-            payment_method: 'bank_slip',
-            slip_storage_path: storagePath,
-            status: 'pending'
-          });
-
-        if (insertErr) throw insertErr;
+        const { error: dbErr } = await sb.from('payment_slips').insert({
+          user_id: appState.user.id,
+          plan_type: is3m ? '3month_2200' : 'monthly_900',
+          amount_lkr: is3m ? 2200 : 900,
+          duration_days: is3m ? 90 : 30,
+          payment_method: 'bank_slip',
+          slip_storage_path: storagePath,
+          status: 'pending'
+        });
+        if (dbErr) throw dbErr;
 
         appState.user.plan = 'pending';
         selectedSlipFile = null;
@@ -2987,10 +3271,10 @@
           URL.revokeObjectURL(uploadedSlipPreviewUrl);
           uploadedSlipPreviewUrl = null;
         }
-        showToast('✅ රිසිට්පත සාර්ථකව යොමු කළා! Admin පරීක්ෂාවෙන් පසු PRO සක්‍රිය වේ.', 'gold', 5000);
+        showToast('✅ රිසිට්පත සාර්ථකව උඩුගත විය! Admin පරීක්ෂාවෙන් පසු PRO සක්‍රිය වේ.', 'gold', 5000);
       } catch (err) {
-        console.error('Slip upload error:', err);
-        showToast('රිසිට්පත යොමු කිරීමේ දෝෂය: ' + (err.message || 'නැවත උත්සාහ කරන්න'), 'error', 4500);
+        console.error('Slip submit error:', err);
+        showToast('රිසිට්පත උඩුගත කිරීම අසාර්ථකයි: ' + (err.message || 'නැවත උත්සාහ කරන්න'), 'error', 4500);
       } finally {
         isSubmittingSlip = false;
         renderApp();
@@ -2998,23 +3282,23 @@
     }
 
     /*************************************************************************
-     * 14. LIVE SUPABASE ADMIN CONTROL PANEL (role === 'admin' ONLY)
+     * 14. LIVE ADMIN CONTROL PANEL (Strictly role === 'admin')
      *************************************************************************/
     async function fetchAdminPendingSlips(includeSignedUrls = true) {
       if (appState.user.role !== 'admin') return;
       try {
-        const [slipsRes, profilesRes] = await Promise.all([
+        const [slipsRes, totalRes, proRes] = await Promise.all([
           sb.from('payment_slips')
-            .select('*, profiles!payment_slips_user_id_fkey(nickname, phone, target_exam)')
+            .select('*, profiles:user_id(nickname, phone)')
             .eq('status', 'pending')
             .order('created_at', { ascending: false }),
-          sb.from('profiles').select('id, plan_status')
+          sb.from('profiles').select('id', { count: 'exact', head: true }),
+          sb.from('profiles').select('id', { count: 'exact', head: true }).eq('plan_status', 'pro')
         ]);
 
-        const profilesList = profilesRes.data || [];
         appState.adminStats = {
-          totalUsers: profilesList.length,
-          activePro: profilesList.filter(p => p.plan_status === 'pro').length
+          totalUsers: totalRes.count || 0,
+          activePro: proRes.count || 0
         };
 
         const rawSlips = slipsRes.data || [];
@@ -3025,7 +3309,11 @@
               const { data: urlData } = await sb.storage
                 .from('bank-slips')
                 .createSignedUrl(s.slip_storage_path, 3600);
-              if (urlData?.signedUrl) signedUrl = urlData.signedUrl;
+              // Strict Open-Redirect / Origin Check on Signed Storage URLs
+              const safeSigned = validateSafeUrl(urlData?.signedUrl, {
+                allowExternalHosts: ['kucdvojqcfmrzwqunbvv.supabase.co']
+              });
+              if (safeSigned) signedUrl = safeSigned;
             }
             return { ...s, signedUrl };
           }));
@@ -3033,14 +3321,14 @@
           appState.adminSlips = rawSlips;
         }
         updateHeaderUI();
-      } catch (e) {
-        console.error('Admin fetch error:', e);
+      } catch (err) {
+        console.error('Admin fetch error:', err);
       }
     }
 
     async function openAdminModal() {
       if (appState.user.role !== 'admin') {
-        showToast('මෙම පුවරුව Admin සඳහා පමණි.', 'error');
+        showToast('මෙම පිටුව Admin පරිශීලකයින්ට පමණි.', 'error');
         return;
       }
 
@@ -3065,7 +3353,6 @@
           </div>
 
           <div class="overflow-y-auto space-y-4 pr-1">
-            <!-- Live Supabase Stats -->
             <div class="grid grid-cols-3 gap-2">
               <div class="surface-subtle rounded-xl p-2.5 text-center">
                 <div class="text-lg font-extrabold text-slate-900 dark:text-white">${appState.adminStats.totalUsers}</div>
@@ -3081,7 +3368,6 @@
               </div>
             </div>
 
-            <!-- UTM Attribution -->
             <div class="bg-sky-50 dark:bg-midnight-800 border border-sky-200 dark:border-sky-500/30 rounded-2xl p-3 text-xs">
               <div class="font-extrabold text-sky-800 dark:text-sky-300 mb-1">📡 Session UTM Source</div>
               <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-700 dark:text-slate-300">
@@ -3090,7 +3376,6 @@
               </div>
             </div>
 
-            <!-- Live Pending Bank Slips Queue -->
             <div>
               <h4 class="text-xs font-extrabold text-slate-900 dark:text-white mb-2">🏦 Pending Bank Slips (${pending.length})</h4>
               ${pending.length === 0 ? `
@@ -3123,7 +3408,6 @@
               }).join('')}
             </div>
 
-            <!-- Real Bulk CSV Upload to public.questions -->
             <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
               <h4 class="text-xs font-extrabold text-slate-900 dark:text-white">📊 Bulk CSV Question Upload (Live DB)</h4>
               <p class="text-[11px] text-slate-500 dark:text-slate-400">Sample CSV ආකෘතියට අනුව සැකසූ ප්‍රශ්න එකවර Supabase <code>questions</code> වගුවට Upload කරන්න.</p>
@@ -3131,7 +3415,7 @@
                 <button onclick="downloadSampleCsv()" class="bg-white dark:bg-midnight-950 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 text-[11px] font-bold py-2 rounded-xl">⬇ Sample CSV</button>
                 <label class="cursor-pointer text-center bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold py-2 rounded-xl">
                   ⬆ Upload CSV
-                  <input type="file" accept=".csv" onchange="handleLiveCsvUpload(event)" class="hidden" />
+                  <input type="file" accept=".csv,text/csv" onchange="handleLiveCsvUpload(event)" class="hidden" />
                 </label>
               </div>
             </div>
@@ -3141,6 +3425,7 @@
     }
 
     async function adminHandleLiveSlip(slipId, action, days) {
+      if (appState.user.role !== 'admin') return;
       try {
         if (action === 'approve') {
           const { error } = await sb.rpc('admin_approve_slip', { p_slip_id: slipId, p_days: days });
@@ -3174,6 +3459,10 @@
     async function handleLiveCsvUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('CSV ගොනුව 2MB ට වඩා අඩු විය යුතුය.', 'error');
+        return;
+      }
       try {
         const text = await file.text();
         const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
@@ -3182,7 +3471,7 @@
         const rows = [];
         for (let i = 1; i < lines.length; i++) {
           const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(',');
-          const clean = cols.map(c => c.replace(/^"|"$/g, '').trim());
+          const clean = cols.map(c => sanitizeCsvCell(c.replace(/^"|"$/g, '').trim()));
           if (clean.length >= 8) {
             rows.push({
               topic_id: clean[0],
