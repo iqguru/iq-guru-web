@@ -1,0 +1,7 @@
+User-agent: *
+
+Allow: /
+
+
+
+Sitemap: https://iq-guru-web.vercel.app/sitemap.xml
