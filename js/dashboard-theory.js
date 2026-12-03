@@ -776,7 +776,7 @@ function renderFilteredTopicCards() {
           }
         </div>
         <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-700/60">
-          <span>📅 ${escapeHtml(locUpdated)}</span>
+          <span>📌 ${escapeHtml(locUpdated)}</span>
           <span class="font-bold text-amber-700 dark:text-gold-400">${escapeHtml(t('questions_label'))} ${qCount} →</span>
         </div>
       </button>
