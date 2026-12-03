@@ -1,5 +1,5 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — PRO Subscriptions, Bank Slip Upload,
+ * IQ Guru (IQ ගුරු) — PRO Subscriptions, Expiry Reminder, Bank Slip Upload,
  *                     Live Admin Control Panel & Bulk CSV Upload
  * File: js/pro-admin.js
  *************************************************************************/
@@ -14,16 +14,17 @@ import {
 } from './security-supabase.js';
 
 import { BANK_ACCOUNTS } from './data.js';
+import { t } from './i18n.js';
 
 import {
   appState,
   uiState,
   appHooks,
   getUtmData,
+  renderProExpiryBanner,
   showToast,
   openModal,
   closeModal,
-  renderFaqSection,
   renderAppFooter
 } from './state-utils.js';
 
@@ -51,47 +52,55 @@ export function renderProUpgrade() {
 
   return `
     <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
-      <div>
-        <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">👑 PRO සැලසුම් (Prepaid Passes)</h1>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Auto-charge නොවන පහසු Prepaid සැලසුම් — ඔබට අවශ්‍ය කාලයට පමණක් ගෙවන්න.</p>
+      <!-- PRO Expiry Reminder Banner (Visible <= 7 days before expiry) -->
+      ${renderProExpiryBanner()}
+
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('pro_title'))}</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t('pro_sub'))}</p>
+        </div>
+        <button onclick="openFaqModal()"
+          class="surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 text-[11px] font-bold text-amber-700 dark:text-gold-400 px-3 py-1.5 rounded-xl shrink-0 transition">
+          ❓ FAQ
+        </button>
       </div>
 
       ${isPro ? `
         <div class="bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-400 rounded-2xl p-4 text-center">
           <div class="text-3xl mb-1">🎉</div>
-          <div class="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">ඔබගේ PRO Pass එක සක්‍රියයි!</div>
+          <div class="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">${escapeHtml(t('pro_active_msg'))}</div>
           <div class="text-xs text-emerald-700 dark:text-emerald-100 mt-1">${escapeHtml(appState.user.planLabel)}${escapeHtml(expiryLabel)}</div>
         </div>
       ` : isPending ? `
         <div class="bg-amber-50 dark:bg-amber-950/70 border border-amber-400 rounded-2xl p-4 text-center">
           <div class="text-3xl mb-1">⏳</div>
-          <div class="text-sm font-extrabold text-amber-800 dark:text-amber-300">ඔබගේ රිසිට්පත සාර්ථකව යොමු කළා!</div>
-          <p class="text-xs text-amber-700 dark:text-amber-100 mt-1">Admin මගින් පරීක්ෂා කළ සැණින් PRO සක්‍රිය වේ (විනාඩි 15 – පැය 1). හදිසි නම් WhatsApp: 070 252 9347.</p>
+          <div class="text-sm font-extrabold text-amber-800 dark:text-amber-300">${escapeHtml(t('slip_pending_msg'))}</div>
+          <p class="text-xs text-amber-700 dark:text-amber-100 mt-1">Admin මගින් පරීක්ෂා කළ සැණින් PRO සක්‍රිය වේ (විනාඩි 15 – පැය 1). WhatsApp: 070 252 9347.</p>
         </div>
       ` : ''}
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button onclick="setSelectedPlanType('monthly')"
-          class="text-left rounded-2xl p-4 border transition ${!is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
-          <div class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400">MONTHLY PASS • දින 30</div>
+          class="action-tile text-left rounded-2xl p-4 border transition ${!is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
+          <div class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400">${escapeHtml(t('monthly_pass'))}</div>
           <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">රු. 900<span class="text-sm font-bold text-slate-500">/-</span></div>
-          <div class="text-[11px] text-amber-700 dark:text-gold-400 font-bold mt-0.5">මාසික සැලසුම</div>
           <ul class="text-xs text-slate-600 dark:text-slate-300 mt-3 space-y-1.5">
-            <li>✓ සියලුම IQ Theory පාඩම් (6+)</li>
-            <li>✓ සියලුම PRO Timed Model Papers</li>
+            <li>✓ සියලුම IQ පාඩම් (FREE Unlock)</li>
+            <li>✓ සියලුම විභාග Model Papers (FREE Unlock)</li>
             <li>✓ Smart Mistake Bank & Analytics</li>
           </ul>
         </button>
 
         <button onclick="setSelectedPlanType('3month')"
-          class="text-left rounded-2xl p-4 border relative transition ${is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
-          <span class="absolute -top-2.5 right-3 gold-gradient text-midnight-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow">වැඩිම ඉතිරිය • Best Value</span>
-          <div class="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400">3-MONTH PASS • දින 90</div>
+          class="action-tile text-left rounded-2xl p-4 border relative transition ${is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
+          <span class="absolute -top-2.5 right-3 gold-gradient text-midnight-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow">${escapeHtml(t('best_value'))}</span>
+          <div class="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400">${escapeHtml(t('three_month_pass'))}</div>
           <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">රු. 2,200<span class="text-sm font-bold text-slate-500">/-</span></div>
-          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">මසකට රු. 733/- පමණයි • රු. 500/- ක ඉතිරියක්!</div>
-          <ul class="text-xs text-slate-600 dark:text-slate-300 mt-3 space-y-1.5">
-            <li>✓ සියලුම PRO පාඩම් හා Model Papers</li>
-            <li>✓ MSO, SLFS, SLAS විශේෂ පත්‍ර</li>
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">මසකට රු. 733/- පමණයි • රු. 500/- ඉතිරියක්!</div>
+          <ul class="text-xs text-slate-600 dark:text-slate-300 mt-2.5 space-y-1.5">
+            <li>✓ සියලුම පාඩම් හා Model Papers</li>
+            <li>✓ ඕනෑම තරග විභාගයක් සඳහා ප්‍රවේශය</li>
             <li>✓ Print-Ready Study Summaries</li>
           </ul>
         </button>
@@ -99,16 +108,16 @@ export function renderProUpgrade() {
 
       <div class="grid grid-cols-2 gap-1.5 bg-slate-200 dark:bg-midnight-950 p-1 rounded-2xl">
         <button onclick="setSelectedPayMethod('bank')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${uiState.selectedPayMethod === 'bank' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
-          🏦 Bank Slip Upload
+          ${escapeHtml(t('bank_upload_tab'))}
         </button>
         <button onclick="setSelectedPayMethod('payhere')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${uiState.selectedPayMethod === 'payhere' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
-          💳 PayHere / WhatsApp
+          ${escapeHtml(t('payhere_tab'))}
         </button>
       </div>
 
       ${uiState.selectedPayMethod === 'payhere' ? `
         <div class="surface-card rounded-2xl p-5 text-center space-y-3">
-          <div class="text-xs text-slate-600 dark:text-slate-300">PayHere ස්වයංක්‍රීය කාඩ්පත් ගෙවීම් ඉක්මනින්ම එක් වේ. දැනට ක්ෂණික සක්‍රිය කිරීම සඳහා Bank Transfer හෝ WhatsApp හරහා සම්බන්ධ වන්න.</div>
+          <div class="text-xs text-slate-600 dark:text-slate-300">PayHere කාඩ්පත් ගෙවීම් ඉක්මනින්ම එක් වේ. දැනට ක්ෂණික සක්‍රිය කිරීම සඳහා Bank Transfer හෝ WhatsApp හරහා සම්බන්ධ වන්න.</div>
           <div class="text-xl font-extrabold text-amber-700 dark:text-gold-400">
             ${is3Month ? 'රු. 2,200.00 (දින 90)' : 'රු. 900.00 (දින 30)'}
           </div>
@@ -140,32 +149,40 @@ export function renderProUpgrade() {
 
           <div class="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
             <div class="text-xs text-emerald-900 dark:text-emerald-200">
-              <strong>WhatsApp සහාය:</strong> <span class="font-mono font-bold">070 252 9347</span>
+              <strong>WhatsApp:</strong> <span class="font-mono font-bold">070 252 9347</span>
             </div>
-            <button onclick="copyText('0702529347', 'WhatsApp අංකය')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
-              Copy අංකය
+            <button onclick="copyText('0702529347', 'WhatsApp')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
+              Copy
             </button>
           </div>
 
           <div>
-            <label for="slip-file-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">රිසිට්පතේ ඡායාරූපය (JPG / PNG / WEBP — උපරිම 5MB)</label>
+            <label for="slip-file-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">රිසිට්පතේ ඡායාරූපය (JPG / PNG / WEBP — Max 5MB)</label>
             <input id="slip-file-input" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleSlipFileChange(event)"
               class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 dark:file:bg-midnight-700 file:text-amber-800 dark:file:text-gold-400 bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
             ${uiState.uploadedSlipPreviewUrl ? `
               <div class="mt-2.5 rounded-xl overflow-hidden border border-amber-400/50">
-                <img src="${uiState.uploadedSlipPreviewUrl}" alt="උඩුගත කළ බැංකු රිසිට්පත" class="w-full max-h-44 object-cover" />
+                <img src="${uiState.uploadedSlipPreviewUrl}" alt="Uploaded Bank Slip" class="w-full max-h-44 object-cover" />
               </div>
             ` : ''}
           </div>
 
           <button ${uiState.isSubmittingSlip ? 'disabled' : ''} onclick="submitLiveBankSlip()"
-            class="w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 active:scale-[0.98] transition disabled:opacity-50">
-            ${uiState.isSubmittingSlip ? 'රිසිට්පත උඩුගත වෙමින් පවතී...' : `රිසිට්පත යොමු කරන්න 📤 (${priceStr})`}
+            class="cta-shimmer w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 active:scale-[0.98] transition disabled:opacity-50">
+            ${uiState.isSubmittingSlip ? '...' : `${escapeHtml(t('submit_slip_btn'))} (${priceStr})`}
           </button>
         </div>
       `}
 
-      ${renderFaqSection()}
+      <!-- Separated FAQ Trigger (Keeps Page Clean) -->
+      <div class="text-center pt-1">
+        <button onclick="openFaqModal()"
+          class="inline-flex items-center gap-2 surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 rounded-full px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+          <span>${escapeHtml(t('faq_modal_btn'))}</span>
+          <span class="text-amber-600 dark:text-gold-400">→</span>
+        </button>
+      </div>
+
       ${renderAppFooter()}
     </div>
   `;
@@ -184,7 +201,6 @@ export async function handleSlipFileChange(event) {
     return;
   }
 
-  // Binary Magic-Byte Verification (Blocks disguised HTML/SVG/Script uploads)
   const isRealImage = await validateImageMagicBytes(file);
   if (!isRealImage) {
     showToast('🛡️ වලංගු JPG, PNG හෝ WEBP ඡායාරූපයක් පමණක් තෝරන්න.', 'error', 4000);
@@ -213,7 +229,6 @@ export async function submitLiveBankSlip() {
   const is3m = uiState.selectedPlanType === '3month';
   const mimeExtMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const ext = mimeExtMap[uiState.selectedSlipFile.type] || 'jpg';
-  // Path MUST start with auth.uid() to match private bucket RLS policy
   const storagePath = `${appState.user.id}/${Date.now()}_slip.${ext}`;
 
   try {
@@ -236,7 +251,6 @@ export async function submitLiveBankSlip() {
     });
 
     if (dbErr) {
-      // Clean up orphaned file if DB insert fails
       sb.storage.from('bank-slips').remove([storagePath]).catch(() => {});
       throw dbErr;
     }
@@ -290,7 +304,6 @@ export async function fetchAdminPendingSlips(includeSignedUrls = true) {
           const { data: urlData } = await sb.storage
             .from('bank-slips')
             .createSignedUrl(s.slip_storage_path, 3600);
-          // Strict Origin Check on Signed Storage URLs
           const safeSigned = validateSafeUrl(urlData?.signedUrl, {
             allowExternalHosts: [SUPABASE_HOST]
           });
@@ -331,7 +344,7 @@ export async function openAdminModal() {
           <h3 class="text-base font-extrabold text-amber-700 dark:text-gold-400">🛡️ IQ Guru Live Admin Panel</h3>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">Real Bank Slip Approval • Bulk CSV Upload</p>
         </div>
-        <button onclick="closeModal()" aria-label="වසන්න" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg">✕</button>
+        <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg">✕</button>
       </div>
 
       <div class="overflow-y-auto space-y-4 pr-1">
@@ -379,7 +392,7 @@ export async function openAdminModal() {
                   ${escapeHtml(prof.phone || 'දුරකථන අංකය නැත')} • <strong class="text-amber-700 dark:text-gold-400">${label}</strong>
                 </div>
                 <a href="${escapeHtml(s.signedUrl)}" target="_blank" rel="noopener noreferrer" title="විශාල කර බලන්න">
-                  <img src="${escapeHtml(s.signedUrl)}" alt="බැංකු රිසිට්පත" class="w-full h-32 object-cover rounded-xl border border-slate-300 dark:border-slate-700 mb-2.5" />
+                  <img src="${escapeHtml(s.signedUrl)}" alt="Bank Slip" class="w-full h-32 object-cover rounded-xl border border-slate-300 dark:border-slate-700 mb-2.5" />
                 </a>
                 <div class="grid grid-cols-3 gap-1.5">
                   <button onclick="adminHandleLiveSlip('${safeSlipId}', 'approve', 30)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold py-2 rounded-lg">Approve 30d<br>(Rs. 900)</button>

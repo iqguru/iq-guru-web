@@ -1,34 +1,38 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Curriculum, Question Bank, FAQ & Payment Data
+ * IQ Guru (IQ ගුරු) — Curriculum, Exam-Filtered Papers, FAQ & Bank Data
  * File: js/data.js
  *************************************************************************/
 
-export const UPDATED_DATE_LABEL = 'යාවත්කාලීන කළේ: 2026 දෙසැම්බර්';
+export const UPDATED_DATE_LABEL = '2026 දෙසැම්බර්';
 
 export const EXAM_OPTIONS = [
   'MSO 2026',
   'SLFS 2026',
-  'පුස්තකාලයාධිපති',
   'SLAS / SLEAS',
+  'IRD (දේශීය ආදායම්)',
+  'පුස්තකාලයාධිපති',
+  'Law Entrance (නීති ප්‍රවේශ)',
+  'Excise (සුරාබදු)',
+  'Banking Exams (බැංකු)',
   'General IQ'
 ];
 
 export const FAQ_ITEMS = [
   {
     q: 'මාසික සැලසුම (රු. 900/-) සහ 3-මාසික සැලසුම (රු. 2,200/-) අතර වෙනස කුමක්ද?',
-    a: 'සැලසුම් දෙකෙන්ම සියලුම IQ Theory පාඩම්, කෙටි ක්‍රම, PRO Model Papers සහ Smart Mistake Bank සම්පූර්ණයෙන්ම විවෘත වේ. 3-මාසික සැලසුම (රු. 2,200/-) තෝරා ගැනීමෙන් මසකට වැය වන්නේ රු. 733/- ක් පමණක් වන අතර ඔබට රු. 500/- ක සෘජු ඉතිරියක් ලැබේ.'
+    a: 'සැලසුම් දෙකෙන්ම සියලුම IQ Theory පාඩම්, කෙටි ක්‍රම, PRO Model Papers සහ Smart Mistake Bank සම්පූර්ණයෙන්ම විවෘත වේ. 3-මාසික සැලසුම (රු. 2,200/-) තේරීමෙන් මසකට වැය වන්නේ රු. 733/- පමණක් වන අතර රු. 500/- ක ඉතිරියක් ලැබේ.'
   },
   {
     q: 'නොමිලේ ගිණුමෙන් (Free Account) මට ලැබෙන්නේ මොනවාද?',
-    a: 'මුල් IQ Theory පාඩම් 2ක් (අංක රටා සහ වයස් ගැටලු), ඊට අදාළ පෙරහුරු ප්‍රශ්න, සම්පූර්ණ Diagnostic Timed Model Paper 1ක්, වේගය හා නිරවද්‍යතා විශ්ලේෂණය සහ Weekly Scoreboard ප්‍රවේශය නොමිලේ අත්හදා බැලිය හැක.'
+    a: 'මුල් IQ Theory පාඩම් 2ක්, ඊට අදාළ පෙරහුරු ප්‍රශ්න, ඔබ තෝරන විභාගයට අදාළ Diagnostic Timed Paper 1ක්, වේගය හා නිරවද්‍යතා විශ්ලේෂණය සහ Weekly Scoreboard ප්‍රවේශය නොමිලේ ලැබේ.'
   },
   {
     q: 'බැංකු රිසිට්පත (Bank Slip) යොමු කළ පසු කොපමණ වේලාවකින් PRO සක්‍රිය වේද?',
-    a: 'ඔබ රිසිට්පත Upload කළ පසු සාමාන්‍යයෙන් විනාඩි 15ත් පැය 1ත් අතර කාලයකදී Admin මගින් පරීක්ෂා කර PRO සක්‍රිය කෙරේ. හදිසි අවශ්‍යතාවකදී WhatsApp (070 252 9347) හරහා දැනුම් දිය හැක.'
+    a: 'සාමාන්‍යයෙන් විනාඩි 15ත් පැය 1ත් අතර කාලයකදී Admin මගින් පරීක්ෂා කර PRO සක්‍රිය කෙරේ. හදිසි නම් WhatsApp (070 252 9347) හරහා දැනුම් දිය හැක.'
   },
   {
     q: 'ජංගම දුරකථනයෙන් සහ පරිගණකයෙන් (Laptop) දෙකෙන්ම භාවිතා කළ හැකිද?',
-    a: 'ඔව්! මෙය Mobile-First PWA වෙබ් යෙදුමක් නිසා Android, iPhone හෝ Laptop ඕනෑම උපාංගයකින් Browser එක හරහා වේගවත්ව භාවිතා කළ හැක. දිවා කාලයේ පහසු කියවීම සඳහා Light Mode පහසුකමද ඇත.'
+    a: 'ඔව්! මෙය Mobile-First PWA වෙබ් යෙදුමක් නිසා Android, iPhone හෝ Laptop ඕනෑම උපාංගයකින් භාවිතා කළ හැක.'
   }
 ];
 
@@ -113,6 +117,20 @@ export const PAPER_01_QUESTIONS = [
     correct: 1,
     explanation: 'කෙටි ක්‍රමය: n(n - 1) ÷ 2 = (10 × 9) ÷ 2 = 45.'
   }
+];
+
+const SET_REVERSED = [...PAPER_01_QUESTIONS].reverse();
+const SET_SHUFFLED_A = [
+  PAPER_01_QUESTIONS[1], PAPER_01_QUESTIONS[4], PAPER_01_QUESTIONS[5],
+  PAPER_01_QUESTIONS[9], PAPER_01_QUESTIONS[2], PAPER_01_QUESTIONS[7],
+  PAPER_01_QUESTIONS[0], PAPER_01_QUESTIONS[3], PAPER_01_QUESTIONS[6],
+  PAPER_01_QUESTIONS[8]
+];
+const SET_SHUFFLED_B = [
+  PAPER_01_QUESTIONS[9], PAPER_01_QUESTIONS[8], PAPER_01_QUESTIONS[0],
+  PAPER_01_QUESTIONS[2], PAPER_01_QUESTIONS[4], PAPER_01_QUESTIONS[6],
+  PAPER_01_QUESTIONS[1], PAPER_01_QUESTIONS[3], PAPER_01_QUESTIONS[5],
+  PAPER_01_QUESTIONS[7]
 ];
 
 export const IQ_TOPICS = [
@@ -316,62 +334,272 @@ export const IQ_TOPICS = [
   }
 ];
 
+// Exam-specific model papers catalog (each linked to a valid DB paper_id)
 export const MODEL_PAPERS = [
+  // MSO 2026
   {
-    id: 'paper_01',
-    title: 'නොමිලේ Diagnostic IQ Model Paper',
-    badge: 'FREE TRIAL',
-    examType: 'General IQ',
+    id: 'mso_free_01',
+    dbPaperId: 'paper_01',
+    title: 'MSO 2026 — Diagnostic IQ පත්‍රය',
+    examType: 'MSO 2026',
     updated: UPDATED_DATE_LABEL,
     durationSec: 600,
     isPro: false,
-    note: 'ප්‍රශ්න 10 • විනාඩි 10 (සැබෑ විභාග ආකෘතියට අනුව ඔබේ වේගය සහ මට්ටම පරීක්ෂා කරන්න).',
+    note: 'කළමනාකරණ සේවා නිලධාරී (MSO) විභාගය සඳහා මූලික IQ හා වේග පරීක්ෂණය.',
     questions: PAPER_01_QUESTIONS
   },
   {
-    id: 'paper_02',
-    title: 'MSO 2026 විශේෂිත IQ අනුමාන පත්‍රය',
-    badge: 'PRO',
+    id: 'mso_pro_02',
+    dbPaperId: 'paper_02',
+    title: 'MSO 2026 — විශේෂිත IQ අනුමාන පත්‍රය',
     examType: 'MSO 2026',
     updated: UPDATED_DATE_LABEL,
     durationSec: 600,
     isPro: true,
-    note: 'කළමනාකරණ සේවා නිලධාරී (MSO) තරග විභාග මට්ටමේ තෝරාගත් ගැටලු.',
-    questions: [...PAPER_01_QUESTIONS].reverse()
+    note: 'MSO තරග විභාග මට්ටමේ තෝරාගත් ගණිතමය හා තාර්කික ගැටලු.',
+    questions: SET_REVERSED
+  },
+
+  // SLFS 2026
+  {
+    id: 'slfs_free_01',
+    dbPaperId: 'paper_01',
+    title: 'SLFS 2026 — Diagnostic IQ පත්‍රය',
+    examType: 'SLFS 2026',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'ශ්‍රී ලංකා විදේශ සේවා (SLFS) මූලික බුද්ධි පරීක්ෂණ පෙරහුරු පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
   },
   {
-    id: 'paper_03',
-    title: 'SLFS 2026 උසස් බුද්ධි පරීක්ෂණ පත්‍රය',
-    badge: 'PRO',
+    id: 'slfs_pro_03',
+    dbPaperId: 'paper_03',
+    title: 'SLFS 2026 — උසස් බුද්ධි පරීක්ෂණ පත්‍රය',
     examType: 'SLFS 2026',
     updated: UPDATED_DATE_LABEL,
     durationSec: 600,
     isPro: true,
-    note: 'ශ්‍රී ලංකා විදේශ සේවා (SLFS) සහ SLAS මට්ටමේ තාර්කික ගැටලු.',
-    questions: [
-      PAPER_01_QUESTIONS[1], PAPER_01_QUESTIONS[4], PAPER_01_QUESTIONS[5],
-      PAPER_01_QUESTIONS[9], PAPER_01_QUESTIONS[2], PAPER_01_QUESTIONS[7],
-      PAPER_01_QUESTIONS[0], PAPER_01_QUESTIONS[3], PAPER_01_QUESTIONS[6],
-      PAPER_01_QUESTIONS[8]
-    ]
+    note: 'විදේශ සේවා විභාග මට්ටමේ උසස් තාර්කික හා ගැටලු විසඳීමේ පත්‍රය.',
+    questions: SET_SHUFFLED_A
+  },
+
+  // SLAS / SLEAS
+  {
+    id: 'slas_free_01',
+    dbPaperId: 'paper_01',
+    title: 'SLAS / SLEAS — Diagnostic IQ පත්‍රය',
+    examType: 'SLAS / SLEAS',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'පරිපාලන සහ අධ්‍යාපන පරිපාලන සේවා සඳහා මූලික IQ පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
+  },
+  {
+    id: 'slas_pro_03',
+    dbPaperId: 'paper_03',
+    title: 'SLAS / SLEAS — විශ්ලේෂණාත්මක IQ පත්‍රය',
+    examType: 'SLAS / SLEAS',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: true,
+    note: 'SLAS / SLEAS තරග විභාග සඳහා කාලයට අනුව සැකසූ විශේෂ පත්‍රය.',
+    questions: SET_SHUFFLED_A
+  },
+
+  // IRD
+  {
+    id: 'ird_free_01',
+    dbPaperId: 'paper_01',
+    title: 'IRD — Diagnostic IQ පත්‍රය',
+    examType: 'IRD (දේශීය ආදායම්)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'දේශීය ආදායම් දෙපාර්තමේන්තු විභාගය සඳහා මූලික IQ පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
+  },
+  {
+    id: 'ird_pro_04',
+    dbPaperId: 'paper_04',
+    title: 'IRD — ගණිතමය හා බුද්ධි පරීක්ෂණ පත්‍රය',
+    examType: 'IRD (දේශීය ආදායම්)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: true,
+    note: 'ප්‍රතිශත, අනුපාත සහ තාර්කික ගැටලු ඉලක්ක කළ IRD පත්‍රය.',
+    questions: SET_SHUFFLED_B
+  },
+
+  // Library Science
+  {
+    id: 'lib_free_01',
+    dbPaperId: 'paper_01',
+    title: 'පුස්තකාලයාධිපති — Diagnostic IQ පත්‍රය',
+    examType: 'පුස්තකාලයාධිපති',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'පුස්තකාලයාධිපති තරග විභාගය සඳහා මූලික IQ පෙරහුරු පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
+  },
+  {
+    id: 'lib_pro_04',
+    dbPaperId: 'paper_04',
+    title: 'පුස්තකාලයාධිපති — විශේෂ IQ අනුමාන පත්‍රය',
+    examType: 'පුස්තකාලයාධිපති',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: true,
+    note: 'පුස්තකාල සේවා තරග විභාග මට්ටමේ සම්පූර්ණ IQ පත්‍රය.',
+    questions: SET_SHUFFLED_B
+  },
+
+  // Law Entrance
+  {
+    id: 'law_free_01',
+    dbPaperId: 'paper_01',
+    title: 'Law Entrance — Diagnostic IQ පත්‍රය',
+    examType: 'Law Entrance (නීති ප්‍රවේශ)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'නීති විද්‍යාල ප්‍රවේශ විභාගය සඳහා මූලික තාර්කික බුද්ධි පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
+  },
+  {
+    id: 'law_pro_03',
+    dbPaperId: 'paper_03',
+    title: 'Law Entrance — තාර්කික අවබෝධය Master පත්‍රය',
+    examType: 'Law Entrance (නීති ප්‍රවේශ)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: true,
+    note: 'නීති ප්‍රවේශ විභාගයේ තාර්කික හා විශ්ලේෂණ ගැටලු පෙළ.',
+    questions: SET_SHUFFLED_A
+  },
+
+  // Excise
+  {
+    id: 'excise_free_01',
+    dbPaperId: 'paper_01',
+    title: 'Excise — Diagnostic IQ පත්‍රය',
+    examType: 'Excise (සුරාබදු)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'සුරාබදු නිලධාරී තරග විභාගය සඳහා මූලික IQ පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
+  },
+  {
+    id: 'excise_pro_02',
+    dbPaperId: 'paper_02',
+    title: 'Excise — විශේෂිත IQ අනුමාන පත්‍රය',
+    examType: 'Excise (සුරාබදු)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: true,
+    note: 'සුරාබදු විභාග මට්ටමේ වේගවත් ගැටලු විසඳීමේ පත්‍රය.',
+    questions: SET_REVERSED
+  },
+
+  // Banking
+  {
+    id: 'bank_free_01',
+    dbPaperId: 'paper_01',
+    title: 'Banking Exams — Diagnostic IQ පත්‍රය',
+    examType: 'Banking Exams (බැංකු)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'BOC, People’s Bank, NSB ඇතුළු බැංකු විභාග සඳහා මූලික පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
+  },
+  {
+    id: 'bank_pro_04',
+    dbPaperId: 'paper_04',
+    title: 'Banking Exams — Numerical & IQ Master පත්‍රය',
+    examType: 'Banking Exams (බැංකු)',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: true,
+    note: 'බැංකු තරග විභාගවල ප්‍රතිශත, ලාභ-අලාභ සහ කාල කළමනාකරණ පත්‍රය.',
+    questions: SET_SHUFFLED_B
+  },
+
+  // General IQ
+  {
+    id: 'paper_01',
+    dbPaperId: 'paper_01',
+    title: 'General IQ — Diagnostic Model Paper',
+    examType: 'General IQ',
+    updated: UPDATED_DATE_LABEL,
+    durationSec: 600,
+    isPro: false,
+    note: 'ඕනෑම රජයේ තරග විභාගයක් සඳහා මූලික Diagnostic IQ පත්‍රය.',
+    questions: PAPER_01_QUESTIONS
   },
   {
     id: 'paper_04',
-    title: 'General IQ Master අනුමාන පත්‍රය',
-    badge: 'PRO',
+    dbPaperId: 'paper_04',
+    title: 'General IQ — Master අනුමාන පත්‍රය',
     examType: 'General IQ',
     updated: UPDATED_DATE_LABEL,
     durationSec: 600,
     isPro: true,
-    note: 'පුස්තකාලයාධිපති, බැංකු සහ සියලුම දීප ව්‍යාප්ත සේවා සඳහා සම්පූර්ණ IQ පත්‍රය.',
-    questions: [
-      PAPER_01_QUESTIONS[9], PAPER_01_QUESTIONS[8], PAPER_01_QUESTIONS[0],
-      PAPER_01_QUESTIONS[2], PAPER_01_QUESTIONS[4], PAPER_01_QUESTIONS[6],
-      PAPER_01_QUESTIONS[1], PAPER_01_QUESTIONS[3], PAPER_01_QUESTIONS[5],
-      PAPER_01_QUESTIONS[7]
-    ]
+    note: 'සියලුම දීප ව්‍යාප්ත සේවා සඳහා සම්පූර්ණ උසස් IQ පත්‍රය.',
+    questions: SET_SHUFFLED_B
   }
 ];
+
+/**
+ * Returns ONLY the model papers matching the user's selected exam.
+ * Also supports any custom competitive exam name entered by the user.
+ */
+export function getPapersForExam(examName) {
+  const cleanExam = (examName || 'General IQ').trim();
+  const exact = MODEL_PAPERS.filter(p => p.examType === cleanExam);
+  if (exact.length > 0) return exact;
+
+  // Dynamic tailored papers for any custom competitive exam entered by user
+  return [
+    {
+      id: 'custom_free_01',
+      dbPaperId: 'paper_01',
+      title: `${cleanExam} — Diagnostic IQ පත්‍රය`,
+      examType: cleanExam,
+      updated: UPDATED_DATE_LABEL,
+      durationSec: 600,
+      isPro: false,
+      note: `${cleanExam} තරග විභාගය සඳහා මූලික Diagnostic IQ හා වේග පරීක්ෂණය.`,
+      questions: PAPER_01_QUESTIONS
+    },
+    {
+      id: 'custom_pro_04',
+      dbPaperId: 'paper_04',
+      title: `${cleanExam} — Master IQ අනුමාන පත්‍රය`,
+      examType: cleanExam,
+      updated: UPDATED_DATE_LABEL,
+      durationSec: 600,
+      isPro: true,
+      note: `${cleanExam} විභාගය සඳහා උසස් මට්ටමේ සම්පූර්ණ Timed IQ පත්‍රය.`,
+      questions: SET_SHUFFLED_B
+    }
+  ];
+}
+
+/**
+ * Resolves any static or custom paper by ID (supports legacy paper_01..04 IDs too).
+ */
+export function getPaperById(paperId, targetExam = 'General IQ') {
+  const examPapers = getPapersForExam(targetExam);
+  return (
+    examPapers.find(p => p.id === paperId || p.dbPaperId === paperId) ||
+    MODEL_PAPERS.find(p => p.id === paperId || p.dbPaperId === paperId) ||
+    examPapers[0]
+  );
+}
 
 export const DAILY_SPRINT_QUESTIONS = [
   PAPER_01_QUESTIONS[0],

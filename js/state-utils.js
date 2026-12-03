@@ -1,10 +1,12 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Global State, Verified DB Sync & UI Utilities
+ * IQ Guru (IQ ගුරු) — Global State, Verified DB Sync, Expiry Reminder,
+ *                     Custom Exam Selector & UI Utilities
  * File: js/state-utils.js
  *************************************************************************/
 
 import { sb, escapeHtml, sanitizeUtmValue } from './security-supabase.js';
-import { MODEL_PAPERS, FAQ_ITEMS, FALLBACK_LEADERBOARD } from './data.js';
+import { FAQ_ITEMS, FALLBACK_LEADERBOARD, getPaperById } from './data.js';
+import { t } from './i18n.js';
 
 const THEME_KEY = 'iq_guru_theme';
 const UTM_KEY = 'iq_guru_utm_data';
@@ -50,7 +52,6 @@ export const appState = {
   adminStats: { totalUsers: 0, activePro: 0 }
 };
 
-// Shared mutable UI state across all page modules
 export const uiState = {
   currentTab: 'dashboard',
   is404Route: false,
@@ -198,7 +199,7 @@ export function applyTheme(mode) {
 export function toggleTheme() {
   const isDark = document.documentElement.classList.contains('dark');
   applyTheme(isDark ? 'light' : 'dark');
-  showToast(isDark ? 'දිවා කියවීමේ Light Mode සක්‍රියයි ☀️' : 'රාත්‍රී Midnight Blue Dark Mode සක්‍රියයි 🌙', 'info', 2000);
+  showToast(isDark ? 'Light Mode ☀️' : 'Dark Mode 🌙', 'info', 1800);
 }
 
 /*************************************************************************
@@ -209,7 +210,6 @@ export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = 
     return { ok: false, error: new Error('User not signed in') };
   }
 
-  // Whitelist only user-editable columns (never role/plan_status)
   const safePayload = { updated_at: new Date().toISOString() };
   const allowedKeys = ['nickname', 'phone', 'target_exam', 'xp_points', 'streak_days', 'utm_source', 'utm_campaign'];
   allowedKeys.forEach(k => {
@@ -217,7 +217,6 @@ export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = 
   });
 
   try {
-    // Attempt update and explicitly verify a row was returned
     const { data, error } = await sb
       .from('profiles')
       .update(safePayload)
@@ -227,7 +226,6 @@ export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = 
 
     if (error) throw error;
 
-    // If profile row was missing in DB, create it via upsert
     if (!data) {
       const { data: created, error: upsertErr } = await sb
         .from('profiles')
@@ -242,7 +240,7 @@ export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = 
         .maybeSingle();
 
       if (upsertErr) throw upsertErr;
-      if (!created) throw new Error('Profile row could not be saved (RLS/DB check failed).');
+      if (!created) throw new Error('Profile row could not be saved.');
       return { ok: true, data: created };
     }
 
@@ -264,7 +262,7 @@ export async function saveExamAttemptToDb(attempt) {
       .from('exam_attempts')
       .insert({
         user_id: appState.user.id,
-        paper_id: attempt.paperId,
+        paper_id: attempt.dbPaperId || attempt.paperId,
         score: attempt.score,
         total_questions: attempt.total,
         accuracy_pct: attempt.pct,
@@ -299,9 +297,10 @@ export async function fetchUserExamAttempts(uid) {
     }
 
     appState.completedPapers = (data || []).map(row => {
-      const p = MODEL_PAPERS.find(m => m.id === row.paper_id);
+      const p = getPaperById(row.paper_id, appState.user.targetExam);
       return {
         paperId: row.paper_id,
+        dbPaperId: row.paper_id,
         title: p ? p.title : row.paper_id,
         score: row.score,
         total: row.total_questions,
@@ -339,7 +338,103 @@ export async function fetchLiveLeaderboard(filter = 'සියලුම') {
 }
 
 /*************************************************************************
- * 4. STATS, LEVELS & UI HELPER UTILITIES
+ * 4. UNIVERSAL EXAM SELECTOR & PRO EXPIRY REMINDER
+ *************************************************************************/
+export async function updateUserTargetExam(rawExamName) {
+  const cleanExam = String(rawExamName || '').trim().slice(0, 48);
+  if (!cleanExam) return;
+
+  if (cleanExam === '__CUSTOM__') {
+    openCustomExamModal();
+    return;
+  }
+
+  const res = await syncProfileSafeUpdate({ target_exam: cleanExam });
+  if (res.ok) {
+    appState.user.targetExam = cleanExam;
+    showToast(`🎯 ඉලක්කගත විභාගය: ${cleanExam}`, 'success', 2400);
+    appHooks.renderApp();
+  }
+}
+
+export function openCustomExamModal() {
+  openModal(`
+    <div class="p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">🎯 වෙනත් තරග විභාගයක් එක් කරන්න</h3>
+        <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-xl">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        ඔබ සූදානම් වන ඕනෑම රජයේ හෝ ආයතනික තරග විභාගයක නම සඳහන් කරන්න (උදා: ග්‍රාම නිලධාරී, රේගු, තැපැල්, ගුරු විභාග).
+      </p>
+      <div>
+        <label for="custom-exam-input" class="sr-only">Exam Name</label>
+        <input id="custom-exam-input" type="text" maxlength="48" placeholder="උදා: ග්‍රාම නිලධාරී 2026 / Customs"
+          class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="closeModal()" class="flex-1 surface-subtle text-xs font-bold py-2.5 rounded-xl text-slate-700 dark:text-slate-200">${escapeHtml(t('cancel'))}</button>
+        <button onclick="saveCustomExamFromModal()" class="flex-1 gold-gradient text-midnight-950 text-xs font-extrabold py-2.5 rounded-xl shadow">${escapeHtml(t('save'))}</button>
+      </div>
+    </div>
+  `);
+}
+
+export async function saveCustomExamFromModal() {
+  const val = (document.getElementById('custom-exam-input')?.value || '').trim().slice(0, 48);
+  if (!val) {
+    showToast('කරුණාකර විභාගයේ නම ඇතුළත් කරන්න.', 'error');
+    return;
+  }
+  closeModal();
+  await updateUserTargetExam(val);
+}
+
+export function getProExpiryInfo() {
+  if (appState.user.plan !== 'pro' || !appState.user.planExpiresAt) {
+    return { expiringSoon: false, daysLeft: null, dateLabel: '' };
+  }
+  const exp = new Date(appState.user.planExpiresAt);
+  if (isNaN(exp.getTime())) {
+    return { expiringSoon: false, daysLeft: null, dateLabel: '' };
+  }
+  const diffMs = exp.getTime() - Date.now();
+  const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  return {
+    expiringSoon: daysLeft >= 0 && daysLeft <= 7,
+    daysLeft,
+    dateLabel: exp.toLocaleDateString('si-LK')
+  };
+}
+
+export function renderProExpiryBanner() {
+  const info = getProExpiryInfo();
+  if (!info.expiringSoon) return '';
+
+  const msg = info.daysLeft <= 0
+    ? t('expiry_warn_today')
+    : t('expiry_warn_days', { days: info.daysLeft });
+
+  return `
+    <div class="expiry-banner rounded-2xl p-3.5 flex items-center justify-between gap-3 animate-fade-up">
+      <div class="flex items-start gap-2.5 min-w-0">
+        <span class="text-xl shrink-0">⏰</span>
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-amber-900 dark:text-amber-300">${escapeHtml(t('expiry_warn_title'))}</div>
+          <p class="text-[11px] text-amber-800 dark:text-amber-100 mt-0.5 leading-snug">
+            ${escapeHtml(msg)} <span class="opacity-80">(${escapeHtml(info.dateLabel)})</span>
+          </p>
+        </div>
+      </div>
+      <button onclick="navigateTo('pro')" class="shrink-0 bg-amber-500 hover:bg-amber-400 text-midnight-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-sm transition">
+        ${escapeHtml(t('renew_now'))}
+      </button>
+    </div>
+  `;
+}
+
+/*************************************************************************
+ * 5. STATS, LEVELS & UI HELPER UTILITIES
  *************************************************************************/
 export function getLevelInfo(xp) {
   if (xp >= 600) return { level: 4, title: 'Exam Ready', nextXp: 1000, pct: 100, color: 'text-amber-600 dark:text-gold-400' };
@@ -388,7 +483,7 @@ export function getUserRank() {
   return idx >= 0 ? idx + 1 : combined.length + 1;
 }
 
-export function showToast(message, type = 'success', duration = 3400) {
+export function showToast(message, type = 'success', duration = 3200) {
   const container = document.getElementById('toast-container');
   if (!container) return;
 
@@ -465,16 +560,15 @@ export function initScrollAndModalListeners() {
     }
   }, { passive: true });
 
-  // Close modal on Escape key
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeModal();
   });
 }
 
 /*************************************************************************
- * 5. SHARED REUSABLE UI FRAGMENTS
+ * 6. SHARED REUSABLE UI FRAGMENTS (CLEAN FOOTER & SEPARATED FAQ MODAL)
  *************************************************************************/
-export function renderSkeletonView(label = 'Supabase වෙතින් දත්ත පූරණය වෙමින් පවතී...') {
+export function renderSkeletonView(label = 'Loading...') {
   return `
     <div class="p-4 space-y-4">
       <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center pt-2">${escapeHtml(label)}</div>
@@ -484,47 +578,62 @@ export function renderSkeletonView(label = 'Supabase වෙතින් දත�
         <div class="skeleton h-20 rounded-2xl"></div>
       </div>
       <div class="skeleton h-24 rounded-2xl w-full"></div>
-      <div class="skeleton h-24 rounded-2xl w-full"></div>
     </div>
   `;
 }
 
 export function renderFaqSection() {
   return `
-    <section aria-label="නිතර අසන ප්‍රශ්න" class="pt-2 space-y-2.5">
-      <h2 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-        <span>❓</span><span>නිතර අසන ප්‍රශ්න (FAQ)</span>
-      </h2>
-      <div class="space-y-2">
-        ${FAQ_ITEMS.map(item => `
-          <details class="surface-subtle rounded-2xl p-3.5 group">
-            <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-              <span>${item.q}</span>
-              <span class="text-amber-600 dark:text-gold-400 text-base shrink-0 group-open:rotate-45 transition-transform">+</span>
-            </summary>
-            <p class="text-xs text-slate-600 dark:text-slate-300 mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/70 leading-relaxed">
-              ${item.a}
-            </p>
-          </details>
-        `).join('')}
-      </div>
-    </section>
+    <div class="space-y-2">
+      ${FAQ_ITEMS.map(item => `
+        <details class="surface-subtle rounded-2xl p-3.5 group">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+            <span>${item.q}</span>
+            <span class="text-amber-600 dark:text-gold-400 text-base shrink-0 group-open:rotate-45 transition-transform">+</span>
+          </summary>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/70 leading-relaxed">
+            ${item.a}
+          </p>
+        </details>
+      `).join('')}
+    </div>
   `;
+}
+
+export function openFaqModal() {
+  openModal(`
+    <div class="p-5 flex flex-col max-h-[86vh]">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('faq_modal_btn'))}</h3>
+        <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-xl">✕</button>
+      </div>
+
+      <div class="overflow-y-auto space-y-3 pr-1">
+        <div class="bg-amber-50 dark:bg-midnight-800 border border-amber-300 dark:border-gold-400/35 rounded-2xl p-3.5 text-xs space-y-1">
+          <div class="font-extrabold text-amber-800 dark:text-gold-400">👑 සරල Prepaid සැලසුම් (Auto-Charge නැත)</div>
+          <p class="text-slate-700 dark:text-slate-200 leading-relaxed">
+            මාසිකව <strong>රු. 900/-</strong> (දින 30) හෝ 3-මාසිකව <strong>රු. 2,200/-</strong> (දින 90 — රු. 500/- ක ඉතිරියක්). Bank Slip හෝ WhatsApp හරහා ක්ෂණිකව සක්‍රිය කළ හැක.
+          </p>
+        </div>
+        ${renderFaqSection()}
+      </div>
+
+      <button onclick="closeModal()" class="mt-4 w-full surface-subtle text-slate-800 dark:text-white text-xs font-extrabold py-2.5 rounded-xl shrink-0">
+        ${escapeHtml(t('close'))}
+      </button>
+    </div>
+  `);
 }
 
 export function renderAppFooter() {
   return `
     <footer class="mt-8 pt-4 pb-2 border-t border-slate-200 dark:border-slate-800/80 text-center space-y-1.5 no-print">
       <p class="text-[11px] text-slate-500 dark:text-slate-400">
-        © 2026 IQ Guru (IQ ගුරු) • ශ්‍රී ලංකා රජයේ තරග විභාග පුහුණු වේදිකාව
+        ${escapeHtml(t('footer_copy'))}
       </p>
-      <div class="flex items-center justify-center gap-3 text-[11px]">
-        <button onclick="copyText('0702529347', 'WhatsApp අංකය')" class="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold">
+      <div class="flex items-center justify-center text-[11px]">
+        <button onclick="copyText('0702529347', 'WhatsApp')" class="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold">
           WhatsApp: 070 252 9347
-        </button>
-        <span class="text-slate-400">•</span>
-        <button onclick="trigger404Demo()" class="text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-gold-400 underline">
-          404 පිටුව
         </button>
       </div>
     </footer>

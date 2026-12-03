@@ -1,7 +1,9 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Main Router, Header State & Modular Bootstrap
+ * IQ Guru (IQ ගුරු) — Main Router, Trilingual Sync, Exam Full-Fit & Boot
  * File: js/app.js
  *************************************************************************/
+
+import { getLang, setLang, t } from './i18n.js';
 
 import {
   appState,
@@ -11,7 +13,12 @@ import {
   toggleTheme,
   captureUtmParams,
   fetchLiveLeaderboard,
+  updateUserTargetExam,
+  openCustomExamModal,
+  saveCustomExamFromModal,
+  openFaqModal,
   getLevelInfo,
+  showToast,
   copyText,
   closeModal,
   initScrollAndModalListeners,
@@ -21,6 +28,7 @@ import {
 import {
   initSupabaseAuth,
   handleGoogleLogin,
+  handleSignupExamChange,
   handleEmailAuth,
   setAuthMode,
   togglePasswordVisibility,
@@ -32,7 +40,9 @@ import {
 
 import {
   renderDashboard,
+  openProgressModal,
   openEditProfileModal,
+  handleProfileExamSelectChange,
   saveProfileEdits,
   openDailyChallengeModal,
   answerDaily,
@@ -43,6 +53,7 @@ import {
   openTopic,
   closeTopicDetail,
   setTopicSubTab,
+  resetTopicPractice,
   renderTopicDetail,
   handlePracticeAnswer,
   promptProUpgrade
@@ -82,7 +93,32 @@ import {
 } from './pro-admin.js';
 
 /*************************************************************************
- * 1. HASH ROUTING & 404 HANDLING
+ * 1. TRILINGUAL SWITCHER & STATIC SHELL TRANSLATION
+ *************************************************************************/
+function applyStaticTranslations() {
+  const lang = getLang();
+  document.documentElement.lang = lang;
+
+  const switcher = document.getElementById('lang-switcher');
+  if (switcher && switcher.value !== lang) {
+    switcher.value = lang;
+  }
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (key) el.textContent = t(key);
+  });
+}
+
+function changeLanguage(lang) {
+  if (!setLang(lang)) return;
+  applyStaticTranslations();
+  renderApp();
+  showToast(t('lang_switched'), 'info', 2000);
+}
+
+/*************************************************************************
+ * 2. HASH ROUTING & 404 HANDLING
  *************************************************************************/
 const VALID_HASH_ROUTES = ['', '#dashboard', '#theory', '#exams', '#ranks', '#pro', '#login'];
 
@@ -108,13 +144,6 @@ function resetInvalidHash() {
   }
 }
 
-function trigger404Demo() {
-  uiState.is404Route = true;
-  window.location.hash = '#/not-found-page';
-  renderApp();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
 function exit404ToHome() {
   uiState.is404Route = false;
   uiState.currentTab = 'dashboard';
@@ -137,9 +166,10 @@ function handleBrandClick() {
 }
 
 /*************************************************************************
- * 2. HEADER, NAVIGATION & CORE VIEW RENDERER
+ * 3. HEADER, NAVIGATION, EXAM FULL-FIT & CORE VIEW RENDERER
  *************************************************************************/
 function updateHeaderUI() {
+  const main = document.getElementById('main-content');
   const nav = document.getElementById('bottom-nav');
   const xpPill = document.getElementById('header-xp-pill');
   const xpVal = document.getElementById('header-xp');
@@ -151,10 +181,16 @@ function updateHeaderUI() {
 
   const isLoggedIn = Boolean(appState.session);
   const isAdmin = isLoggedIn && appState.user.role === 'admin';
+  const isLiveExam = Boolean(uiState.activeExam && !uiState.activeExam.submitted);
 
   if (dot) dot.classList.toggle('hidden', appState.adminSlips.length === 0);
 
-  if (uiState.activeExam && !uiState.activeExam.submitted) {
+  // Remove extra bottom scroll padding during active exams
+  if (main) {
+    main.classList.toggle('exam-active-main', isLiveExam);
+  }
+
+  if (isLiveExam) {
     if (nav) nav.classList.add('hidden');
     if (floating) floating.classList.add('hidden');
   } else {
@@ -168,7 +204,7 @@ function updateHeaderUI() {
   if (isLoggedIn) {
     const lvl = getLevelInfo(appState.user.xp);
     const proTag = appState.user.plan === 'pro' ? ' • PRO' : '';
-    if (subBadge) subBadge.innerHTML = `<span>Level ${lvl.level} • ${lvl.title}${proTag}</span>`;
+    if (subBadge) subBadge.textContent = `Level ${lvl.level} • ${lvl.title}${proTag}`;
     if (xpPill) {
       xpPill.classList.remove('hidden');
       xpPill.classList.add('flex');
@@ -186,7 +222,7 @@ function updateHeaderUI() {
       }
     }
   } else {
-    if (subBadge) subBadge.innerHTML = `<span>● Live Platform</span>`;
+    if (subBadge) subBadge.textContent = t('live_platform');
     if (xpPill) {
       xpPill.classList.add('hidden');
       xpPill.classList.remove('flex');
@@ -237,6 +273,7 @@ function navigateTo(tab, withSkeleton = true) {
 }
 
 function renderApp() {
+  applyStaticTranslations();
   updateHeaderUI();
   const main = document.getElementById('main-content');
   if (!main) return;
@@ -283,7 +320,7 @@ function renderApp() {
 }
 
 /*************************************************************************
- * 3. REGISTER HOOKS & EXPOSE HANDLERS FOR INLINE HTML EVENTS
+ * 4. REGISTER HOOKS & EXPOSE HANDLERS FOR INLINE HTML EVENTS
  *************************************************************************/
 registerAppHooks({
   renderApp,
@@ -293,26 +330,33 @@ registerAppHooks({
 });
 
 Object.assign(window, {
-  // Core Router & Global UI
+  // Core Router, Language & Global UI
   renderApp,
   navigateTo,
   handleBrandClick,
-  trigger404Demo,
   exit404ToHome,
+  changeLanguage,
   toggleTheme,
   copyText,
   closeModal,
+  openFaqModal,
+  updateUserTargetExam,
+  openCustomExamModal,
+  saveCustomExamFromModal,
 
   // Auth
   handleGoogleLogin,
+  handleSignupExamChange,
   handleEmailAuth,
   setAuthMode,
   togglePasswordVisibility,
   handleLogout,
   confirmLogoutNow,
 
-  // Dashboard, Profile, Daily Challenge, Mistake Bank & Theory
+  // Dashboard, Progress, Profile, Daily Challenge, Mistake Bank & Theory
+  openProgressModal,
   openEditProfileModal,
+  handleProfileExamSelectChange,
   saveProfileEdits,
   openDailyChallengeModal,
   answerDaily,
@@ -322,6 +366,7 @@ Object.assign(window, {
   openTopic,
   closeTopicDetail,
   setTopicSubTab,
+  resetTopicPractice,
   handlePracticeAnswer,
   promptProUpgrade,
 
@@ -353,15 +398,15 @@ Object.assign(window, {
 });
 
 /*************************************************************************
- * 4. APPLICATION BOOTSTRAP
+ * 5. APPLICATION BOOTSTRAP
  *************************************************************************/
 function bootstrapApp() {
   initTheme();
+  applyStaticTranslations();
   captureUtmParams();
   checkHashRoute();
   initScrollAndModalListeners();
 
-  // Close modal when clicking backdrop outside modal box
   const overlay = document.getElementById('modal-overlay');
   if (overlay) {
     overlay.addEventListener('click', (e) => {

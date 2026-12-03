@@ -1,5 +1,6 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Deadlock-Free Auth, Landing/Login & 404 View
+ * IQ Guru (IQ ගුරු) — Deadlock-Free Auth, Eye-Catching Hero Landing,
+ *                     Custom Exam Signup & 404 View
  * File: js/auth.js
  *************************************************************************/
 
@@ -16,6 +17,7 @@ import {
 } from './security-supabase.js';
 
 import { EXAM_OPTIONS } from './data.js';
+import { t } from './i18n.js';
 
 import {
   appState,
@@ -28,7 +30,6 @@ import {
   showToast,
   openModal,
   closeModal,
-  renderFaqSection,
   renderAppFooter
 } from './state-utils.js';
 
@@ -64,7 +65,6 @@ export async function initSupabaseAuth() {
       sb.auth.onAuthStateChange((event, newSession) => {
         if (event === 'SIGNED_IN' && newSession) {
           scrubUrlParameters(['code', 'state'], true);
-          // Defer DB queries outside the auth lock to prevent Supabase JS v2 deadlock
           if (newSession.user.id !== appState.lastSyncedUid) {
             setTimeout(() => {
               handleSignedInSession(newSession);
@@ -111,7 +111,6 @@ export async function handleSignedInSession(session, { force = false } = {}) {
     || 'Student_SL';
 
   try {
-    // 1. Fetch user profile from public.profiles
     let { data: profile, error: profErr } = await sb
       .from('profiles')
       .select('*')
@@ -123,7 +122,6 @@ export async function handleSignedInSession(session, { force = false } = {}) {
       showToast(`Profile පූරණ දෝෂය: ${profErr.message}`, 'error', 4500);
     }
 
-    // Fallback profile row creation if DB trigger did not populate yet
     if (!profile && !profErr) {
       const utm = getUtmData();
       const { data: inserted, error: upsertErr } = await sb
@@ -155,7 +153,6 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
     profile = profile || {};
 
-    // 2. Check active PRO expiration & pending bank slips
     const now = new Date();
     const expiresAt = profile.plan_expires_at ? new Date(profile.plan_expires_at) : null;
     const isActivePro = profile.role === 'admin'
@@ -193,7 +190,6 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
     appState.lastSyncedUid = uid;
 
-    // 3. Load recent exam attempts, live leaderboard & admin pending dot in parallel
     const tasks = [
       fetchUserExamAttempts(uid),
       fetchLiveLeaderboard(uiState.rankFilter)
@@ -237,10 +233,25 @@ export async function handleGoogleLogin() {
   }
 }
 
+export function handleSignupExamChange(val) {
+  const wrap = document.getElementById('auth-custom-exam-wrap');
+  const input = document.getElementById('auth-custom-exam');
+  if (!wrap || !input) return;
+
+  if (val === '__CUSTOM__') {
+    wrap.classList.remove('hidden');
+    input.required = true;
+    input.focus();
+  } else {
+    wrap.classList.add('hidden');
+    input.required = false;
+    input.value = '';
+  }
+}
+
 export async function handleEmailAuth(e) {
   if (e) e.preventDefault();
 
-  // Brute-force / Credential Stuffing Rate Limit Guard
   const rate = checkAuthRateLimit();
   if (!rate.allowed) {
     showToast(`🛡️ ආරක්ෂාව සඳහා තත්පර ${rate.waitSec}ක් රැඳී සිට නැවත උත්සාහ කරන්න.`, 'error', 4000);
@@ -266,14 +277,29 @@ export async function handleEmailAuth(e) {
   const btn = document.getElementById('auth-submit-btn');
   if (btn) {
     btn.disabled = true;
-    btn.textContent = 'රැඳී සිටින්න...';
+    btn.textContent = '...';
   }
 
   try {
     if (uiState.authMode === 'signup') {
       const nickname = ((document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0]).slice(0, 32);
       const examSelect = document.getElementById('auth-exam')?.value;
-      const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
+      let targetExam = 'MSO 2026';
+
+      if (examSelect === '__CUSTOM__') {
+        const customExam = (document.getElementById('auth-custom-exam')?.value || '').trim().slice(0, 48);
+        if (!customExam) {
+          showToast('කරුණාකර ඔබගේ විභාගයේ නම ඇතුළත් කරන්න.', 'error');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = t('signup_btn');
+          }
+          return;
+        }
+        targetExam = customExam;
+      } else if (EXAM_OPTIONS.includes(examSelect)) {
+        targetExam = examSelect;
+      }
 
       const { data, error } = await sb.auth.signUp({
         email,
@@ -305,7 +331,7 @@ export async function handleEmailAuth(e) {
     showToast('පිවිසීම අසාර්ථකයි. Email සහ මුරපදය නැවත පරීක්ෂා කරන්න.', 'error', 4000);
     if (btn) {
       btn.disabled = false;
-      btn.textContent = uiState.authMode === 'signup' ? 'නොමිලේ ගිණුම සාදන්න →' : 'පිවිසෙන්න (Sign In) →';
+      btn.textContent = uiState.authMode === 'signup' ? t('signup_btn') : t('signin_btn');
     }
   }
 }
@@ -328,10 +354,10 @@ export function handleLogout() {
     <div class="p-6 text-center">
       <div class="text-3xl mb-2">👋</div>
       <h3 class="text-base font-extrabold text-slate-900 dark:text-white">ගිණුමෙන් ඉවත් වන්නද?</h3>
-      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">ඔබගේ XP ලකුණු සහ PRO තත්ත්වය Supabase Database හි ආරක්ෂිතව සුරැකී ඇත.</p>
+      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">ඔබගේ XP ලකුණු සහ PRO තත්ත්වය ආරක්ෂිතව සුරැකී ඇත.</p>
       <div class="flex gap-2.5 mt-5">
-        <button onclick="closeModal()" class="flex-1 surface-subtle text-slate-700 dark:text-slate-200 text-xs font-bold py-3 rounded-xl">නැහැ</button>
-        <button onclick="confirmLogoutNow()" class="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-3 rounded-xl">ඔව්, ඉවත් වන්න</button>
+        <button onclick="closeModal()" class="flex-1 surface-subtle text-slate-700 dark:text-slate-200 text-xs font-bold py-3 rounded-xl">${escapeHtml(t('cancel'))}</button>
+        <button onclick="confirmLogoutNow()" class="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-3 rounded-xl">${escapeHtml(t('logout'))}</button>
       </div>
     </div>
   `);
@@ -350,7 +376,7 @@ export async function confirmLogoutNow() {
 }
 
 /*************************************************************************
- * 3. LANDING / LOGIN VIEW & CLEAN 404 PAGE
+ * 3. EYE-CATCHING DECLUTTERED LANDING / LOGIN & CLEAN 404 PAGE
  *************************************************************************/
 export function render404Page() {
   return `
@@ -360,11 +386,8 @@ export function render404Page() {
       </div>
       <span class="text-xs font-extrabold tracking-widest text-amber-700 dark:text-gold-400 bg-amber-100 dark:bg-gold-400/15 px-3 py-1 rounded-full">ERROR 404</span>
       <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-3">ඔබ සෙවූ පිටුව හමු නොවීය</h1>
-      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 max-w-sm leading-relaxed">
-        මෙම සබැඳිය (Link) වෙනස් වී හෝ වැරදියට සටහන් වී ඇත. කරුණාකර IQ Guru මුල් පිටුව වෙත ආපසු යන්න.
-      </p>
       <button onclick="exit404ToHome()" class="mt-6 gold-gradient text-midnight-950 font-extrabold text-sm px-6 py-3 rounded-xl shadow-lg hover:brightness-105 active:scale-95 transition">
-        ← මුල් පිටුවට ආපසු යන්න
+        ← ${escapeHtml(t('nav_home'))}
       </button>
     </div>
   `;
@@ -373,44 +396,44 @@ export function render404Page() {
 export function renderLandingLogin() {
   const isSignup = uiState.authMode === 'signup';
   return `
-    <div class="px-4 sm:px-6 py-6 space-y-6 animate-fade-up">
-      <section class="text-center">
-        <span class="inline-flex items-center gap-1.5 bg-amber-100 dark:bg-gold-400/15 border border-amber-300 dark:border-gold-400/35 text-amber-800 dark:text-gold-400 text-[11px] font-bold px-3 py-1 rounded-full mb-3">
-          <span>🇱🇰</span><span>ශ්‍රී ලංකා රජයේ තරග විභාග වේදිකාව</span>
-        </span>
-        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-          රජයේ තරග විභාග IQ ජයගන්න — <span class="text-amber-600 dark:text-gold-400">IQ Guru</span> සමඟ
-        </h1>
-        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 max-w-lg mx-auto leading-relaxed">
-          MSO, SLFS, පුස්තකාලයාධිපති සහ SLAS විභාග සඳහා සිංහල කෙටි ක්‍රම, කාලයට අනුව Timed Model Papers සහ Weekly Scoreboard එකම තැනකින්.
-        </p>
+    <div class="px-4 sm:px-6 py-5 space-y-5 animate-fade-up">
+      <!-- Eye-Catching Atmospheric Hero Banner -->
+      <section class="hero-banner rounded-3xl p-5 sm:p-6 text-center text-white">
+        <div class="relative z-10">
+          <span class="inline-flex items-center gap-1.5 bg-gold-400/15 border border-gold-400/40 text-gold-300 text-[11px] font-bold px-3 py-1 rounded-full">
+            <span>🇱🇰</span><span>${escapeHtml(t('hero_badge'))}</span>
+          </span>
 
-        <div class="grid grid-cols-3 gap-2.5 mt-5">
-          <div class="surface-card rounded-2xl p-3 text-center">
-            <div class="text-xl">📚</div>
-            <div class="text-xs font-extrabold text-amber-700 dark:text-gold-400 mt-1">නොමිලේ පාඩම්</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">IQ Theory & කෙටි ක්‍රම</div>
-          </div>
-          <div class="surface-card rounded-2xl p-3 text-center">
-            <div class="text-xl">⏱️</div>
-            <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">1 Free Paper</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">Timed Diagnostic</div>
-          </div>
-          <div class="surface-card rounded-2xl p-3 text-center">
-            <div class="text-xl">🏆</div>
-            <div class="text-xs font-extrabold text-sky-700 dark:text-sky-400 mt-1">Scoreboard</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">සතිපතා තරගය</div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mt-3">
+            ${escapeHtml(t('hero_title_1'))} — <span class="text-gold-400">${escapeHtml(t('hero_title_2'))}</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-200/90 mt-2 max-w-md mx-auto leading-relaxed">
+            ${escapeHtml(t('hero_sub'))}
+          </p>
+
+          <!-- Compact Visual Highlight Chips -->
+          <div class="grid grid-cols-3 gap-2 mt-4">
+            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
+              <div class="text-lg">📚</div>
+              <div class="text-[11px] font-bold text-gold-300 mt-0.5 truncate">${escapeHtml(t('feat_theory'))}</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
+              <div class="text-lg">⏱️</div>
+              <div class="text-[11px] font-bold text-emerald-300 mt-0.5 truncate">${escapeHtml(t('feat_paper'))}</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
+              <div class="text-lg">🏆</div>
+              <div class="text-[11px] font-bold text-sky-300 mt-0.5 truncate">${escapeHtml(t('feat_rank'))}</div>
+            </div>
           </div>
         </div>
       </section>
 
+      <!-- Clean Focused Auth Card -->
       <section class="surface-card rounded-3xl p-5 sm:p-6 max-w-md mx-auto">
-        <h2 class="text-base font-extrabold text-slate-900 dark:text-white text-center">
-          ${isSignup ? 'නොමිලේ ගිණුමක් අරඹන්න' : 'ඔබගේ ගිණුමට පිවිසෙන්න'}
+        <h2 class="text-base font-extrabold text-slate-900 dark:text-white text-center mb-4">
+          ${escapeHtml(isSignup ? t('signup_title') : t('login_title'))}
         </h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400 text-center mt-1 mb-4">
-          තත්පර 5න් Google ගිණුමෙන් පිවිසෙන්න — කිසිදු ගෙවීමක් නොමැතිව අත්හදා බලන්න.
-        </p>
 
         <button onclick="handleGoogleLogin()"
           class="w-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 font-extrabold text-sm py-3 px-4 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2.5">
@@ -420,51 +443,57 @@ export function renderLandingLogin() {
             <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
             <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
           </svg>
-          <span>Google ගිණුමෙන් පිවිසෙන්න</span>
+          <span>${escapeHtml(t('google_btn'))}</span>
         </button>
 
         <div class="flex items-center gap-2 my-4">
           <div class="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
-          <span class="text-[11px] text-slate-400">හෝ Email භාවිතයෙන්</span>
+          <span class="text-[11px] text-slate-400">${escapeHtml(t('or_email'))}</span>
           <div class="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
         </div>
 
         <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-midnight-950 p-1 rounded-xl mb-3.5">
           <button type="button" onclick="setAuthMode('signin')" class="py-1.5 rounded-lg text-xs font-extrabold transition ${!isSignup ? 'bg-white dark:bg-midnight-700 text-slate-900 dark:text-gold-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}">
-            පිවිසෙන්න (Sign In)
+            ${escapeHtml(t('signin_tab'))}
           </button>
           <button type="button" onclick="setAuthMode('signup')" class="py-1.5 rounded-lg text-xs font-extrabold transition ${isSignup ? 'bg-white dark:bg-midnight-700 text-slate-900 dark:text-gold-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}">
-            ලියාපදිංචිය (Sign Up)
+            ${escapeHtml(t('signup_tab'))}
           </button>
         </div>
 
         <form onsubmit="handleEmailAuth(event)" class="space-y-3">
           ${isSignup ? `
             <div>
-              <label for="auth-nickname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ඔබගේ නම / Nickname</label>
-              <input id="auth-nickname" type="text" required maxlength="32" placeholder="උදා: Kasun_MSO"
+              <label for="auth-nickname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('nickname_label'))}</label>
+              <input id="auth-nickname" type="text" required maxlength="32" placeholder="Kasun_MSO"
                 class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
             </div>
             <div>
-              <label for="auth-exam" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ඉලක්කගත විභාගය</label>
-              <select id="auth-exam" class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none">
-                ${EXAM_OPTIONS.map(ex => `<option value="${ex}">${ex}</option>`).join('')}
+              <label for="auth-exam" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('exam_label'))}</label>
+              <select id="auth-exam" onchange="handleSignupExamChange(this.value)"
+                class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none">
+                ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('')}
+                <option value="__CUSTOM__">${escapeHtml(t('custom_exam_opt'))}</option>
               </select>
+            </div>
+            <div id="auth-custom-exam-wrap" class="hidden">
+              <input id="auth-custom-exam" type="text" maxlength="48" placeholder="උදා: ග්‍රාම නිලධාරී 2026 / Customs"
+                class="w-full bg-slate-50 dark:bg-midnight-950 border border-amber-400 dark:border-gold-400/60 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
             </div>
           ` : ''}
 
           <div>
-            <label for="auth-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email ලිපිනය</label>
+            <label for="auth-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('email_label'))}</label>
             <input id="auth-email" type="email" required autocomplete="email" placeholder="you@gmail.com"
               class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
           </div>
 
           <div>
-            <label for="auth-password" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">මුරපදය (Password)</label>
+            <label for="auth-password" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('password_label'))}</label>
             <div class="relative">
-              <input id="auth-password" type="${uiState.showPassword ? 'text' : 'password'}" required minlength="${isSignup ? 8 : 6}" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? 'අවම අක්ෂර 8ක්' : 'අවම අක්ෂර 6ක්'}"
+              <input id="auth-password" type="${uiState.showPassword ? 'text' : 'password'}" required minlength="${isSignup ? 8 : 6}" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="${isSignup ? '8+ chars' : '6+ chars'}"
                 class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
-              <button type="button" onclick="togglePasswordVisibility()" aria-label="මුරපදය පෙන්වන්න"
+              <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle Password"
                 class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 hover:text-slate-800 dark:hover:text-white">
                 <span id="pw-eye-icon">${uiState.showPassword ? '🙈' : '👁️'}</span>
               </button>
@@ -472,29 +501,26 @@ export function renderLandingLogin() {
           </div>
 
           <button id="auth-submit-btn" type="submit"
-            class="w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 active:scale-[0.98] transition">
-            ${isSignup ? 'නොමිලේ ගිණුම සාදන්න →' : 'පිවිසෙන්න (Sign In) →'}
+            class="cta-shimmer w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 active:scale-[0.98] transition">
+            ${escapeHtml(isSignup ? t('signup_btn') : t('signin_btn'))}
           </button>
         </form>
 
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 text-center mt-3.5">
-          🛡️ PKCE OAuth + CSRF ආරක්ෂිත පිවිසුම — ඔබගේ දත්ත සම්පූර්ණයෙන්ම ආරක්ෂිතයි.
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 text-center mt-3">
+          ${escapeHtml(t('security_note'))}
         </p>
       </section>
 
-      <section class="surface-subtle rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div>
-          <h2 class="text-xs font-extrabold text-slate-900 dark:text-white">සරල, අවංක Prepaid සැලසුම් (Auto-Charge නැත)</h2>
-          <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-            මාසිකව <strong>රු. 900/-</strong> හෝ 3-මාසිකව <strong>රු. 2,200/-</strong> (රු. 500/- ක ඉතිරියක්!).
-          </p>
-        </div>
-        <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1 rounded-full shrink-0">
-          Bank Slip / WhatsApp
-        </span>
-      </section>
+      <!-- Separated Details, Pricing & FAQ Button (Keeps First Page Clean) -->
+      <div class="text-center">
+        <button onclick="openFaqModal()"
+          class="inline-flex items-center gap-2 surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 rounded-full px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+          <span>ℹ️</span>
+          <span>${escapeHtml(t('view_details_faq'))}</span>
+          <span class="text-amber-600 dark:text-gold-400">→</span>
+        </button>
+      </div>
 
-      ${renderFaqSection()}
       ${renderAppFooter()}
     </div>
   `;
