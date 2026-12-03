@@ -309,7 +309,15 @@ export async function handleEmailAuth(e) {
       const nickname = ((document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0]).slice(0, 32);
       const examSelect = document.getElementById('auth-exam')?.value;
       const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
-
+      const { data: isAvail } = await sb.rpc('check_nickname_available', { p_nickname: nickname });
+      if (isAvail === false) {
+        showToast('මෙම Nickname එක දැනටමත් භාවිතයේ ඇත. කරුණාකර වෙනත් නමක් යොදන්න.', 'error', 4000);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = t('signup_btn');
+        }
+        return;
+      }
       const { data, error } = await sb.auth.signUp({
         email,
         password,
