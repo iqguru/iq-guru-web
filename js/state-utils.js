@@ -1,4 +1,4 @@
-/*************************************************************************
+  /*************************************************************************
  * IQ Guru (IQ ගුරු) — Global State, Verified DB Sync, Referrals (+7d PRO),
  *                     Feedback / Bug Reports & Trilingual UI Utilities
  * File: js/state-utils.js
@@ -196,6 +196,21 @@ export function clearPendingReferralCode() {
 export function getMyReferralLink() {
   const code = appState.user.referralCode || '';
   const base = SECURITY_CONFIG.CANONICAL_APP_URL;
+  return code ? `${base}?ref=${encodeURIComponent(code)}` : base;
+}
+
+export function canInviteFriends() {
+  return Boolean(appState.user.hasPaidPro || appState.user.role === 'admin');
+}
+
+export function hasReferralDiscount() {
+  return Boolean(appState.user.referredBy && !appState.user.hasPaidPro && !appState.user.referralRewarded);
+}
+
+export function getMyReferralLink() {
+  const base = SECURITY_CONFIG.CANONICAL_APP_URL;
+  if (!canInviteFriends()) return base;
+  const code = appState.user.referralCode || '';
   return code ? `${base}?ref=${encodeURIComponent(code)}` : base;
 }
 
@@ -437,7 +452,8 @@ export async function claimReferralCode(rawCode, { silent = false } = {}) {
       const msgMap = {
         self_referral: t('ref_err_self'),
         already_claimed: t('ref_err_already'),
-        referrer_limit_reached: t('ref_err_limit'),
+        already_paid: t('ref_err_already_paid'),
+        referrer_not_pro: t('ref_err_not_pro'),
         invalid_code: t('ref_err_invalid')
       };
       showToast(msgMap[reason] || `Referral Error: ${reason}`, 'error', 5000);
@@ -451,10 +467,14 @@ export async function claimReferralCode(rawCode, { silent = false } = {}) {
 }
 
 export function openReferralModal() {
+  if (!canInviteFriends()) {
+    showToast(t('ref_err_not_pro'), 'info', 3500);
+    appHooks.navigateTo('pro');
+    return;
+  }
   const code = appState.user.referralCode || '...';
   const link = getMyReferralLink();
   const count = appState.user.referralCount || 0;
-  const canClaim = !appState.user.referredBy;
   const waShareUrl = `https://wa.me/?text=${encodeURIComponent(t('ref_wa_text', { link }))}`;
 
   openModal(`
@@ -472,7 +492,7 @@ export function openReferralModal() {
         <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${escapeHtml(t('ref_your_code'))}</div>
         <div class="text-2xl font-extrabold font-mono tracking-widest text-amber-700 dark:text-gold-400">${escapeHtml(code)}</div>
         <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-          ${escapeHtml(t('ref_invited_count', { count }))}
+          ${escapeHtml(t('ref_invited_count', { count, days: count * 5 }))}
         </div>
       </div>
 
@@ -485,25 +505,12 @@ export function openReferralModal() {
           ${escapeHtml(t('ref_share_wa'))}
         </a>
       </div>
-
-      ${canClaim ? `
-        <div class="pt-3 border-t border-slate-200 dark:border-slate-700/70 space-y-2">
-          <label for="manual-ref-code" class="block text-xs font-bold text-slate-700 dark:text-slate-300">${escapeHtml(t('ref_claim_label'))}</label>
-          <div class="flex gap-2">
-            <input id="manual-ref-code" type="text" maxlength="16" placeholder="${escapeHtml(t('ref_claim_placeholder'))}"
-              class="flex-1 uppercase font-mono bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none" />
-            <button id="claim-ref-btn" onclick="submitManualReferralCode()" class="gold-gradient text-midnight-950 text-xs font-extrabold px-4 py-2 rounded-xl shadow">
-              ${escapeHtml(t('ref_claim_btn'))}
-            </button>
-          </div>
-        </div>
-      ` : ''}
     </div>
   `);
 }
 
-export async function submitManualReferralCode() {
-  const input = document.getElementById('manual-ref-code');
+export async function submitManualReferralCode(inputId = 'pro-ref-code') {
+  const input = document.getElementById(inputId);
   const btn = document.getElementById('claim-ref-btn');
   const val = (input?.value || '').trim();
   if (!val) return;
@@ -516,7 +523,6 @@ export async function submitManualReferralCode() {
     btn.disabled = false;
   }
 }
-
 export function copyReferralLink() {
   copyText(getMyReferralLink(), 'Invite Link');
 }
