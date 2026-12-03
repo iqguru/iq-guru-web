@@ -212,6 +212,8 @@ export async function handleSignedInSession(session, { force = false } = {}) {
       referralCode: profile.referral_code || '',
       referredBy: profile.referred_by || null,
       referralCount: Number(profile.referral_count) || 0,
+      hasPaidPro: Boolean(profile.has_paid_pro || profile.role === 'admin'),
+      referralRewarded: Boolean(profile.referral_rewarded),
       lastDailyDate: profile.last_daily_date || null,
       dailyChallengeDone: profile.last_daily_date === colomboToday
     };
@@ -220,9 +222,9 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
     // Check if an incoming referral code is waiting to be claimed automatically
     const pendingRef = getPendingReferralCode();
-    if (pendingRef && !appState.user.referredBy && pendingRef !== appState.user.referralCode) {
+    if (pendingRef && !appState.user.referredBy && !appState.user.hasPaidPro && pendingRef !== appState.user.referralCode) {
       shouldAutoClaimRef = pendingRef;
-    }
+      }
 
     const tasks = [
       fetchUserExamAttempts(uid),
