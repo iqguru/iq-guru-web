@@ -330,6 +330,16 @@ export async function saveProfileEdits() {
     btn.textContent = '...';
   }
 
+  const { data: isAvail } = await sb.rpc('check_nickname_available', {
+    p_nickname: nick,
+    p_exclude_uid: appState.user.id
+  });
+  if (isAvail === false) {
+    showToast('මෙම Nickname එක දැනටමත් භාවිතයේ ඇත. කරුණාකර වෙනත් නමක් යොදන්න.', 'error', 4000);
+    if (btn) { btn.disabled = false; btn.textContent = t('save'); }
+    return;
+  }
+  
   const res = await syncProfileSafeUpdate({
     nickname: nick,
     phone: phone || null,
