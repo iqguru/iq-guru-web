@@ -124,6 +124,8 @@ export function resetSessionState() {
     referralCode: '',
     referredBy: null,
     referralCount: 0,
+    hasPaidPro: false,
+    referralRewarded: false,
     lastDailyDate: null,
     dailyChallengeDone: false
   };
