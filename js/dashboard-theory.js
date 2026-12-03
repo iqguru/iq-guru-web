@@ -1,7 +1,7 @@
 /*************************************************************************
  * IQ Guru (IQ ගුරු) — Trilingual Hero Dashboard, Daily 5-Min Challenge,
  *                     Paid-Only Referral Card, Unique Nickname Profile,
- *                     Mistake Bank & Trilingual Theory Arena
+ *                     Mistake Bank & Live Supabase IQ Theory Arena
  * File: js/dashboard-theory.js
  *************************************************************************/
 
@@ -13,11 +13,13 @@ import {
   getPapersForExam,
   getDailyChallengeQuestions
 } from './data.js';
-import { t, pick } from './i18n.js';
+import { getLang, t, pick } from './i18n.js';
 import {
   appState,
   uiState,
   appHooks,
+  fetchTopicsCatalog,
+  fetchTopicDetail,
   syncProfileSafeUpdate,
   addMistake,
   saveLocalMistakes,
@@ -27,6 +29,7 @@ import {
   canInviteFriends,
   getMyReferralLink,
   renderProExpiryBanner,
+  renderSkeletonView,
   showToast,
   openModal,
   closeModal,
@@ -46,6 +49,36 @@ function formatDailyTimer(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function getEffectiveTopicsCatalog() {
+  if (appState.topicsLoadedFromDb && appState.topicsCatalog.length > 0) {
+    return appState.topicsCatalog;
+  }
+  return IQ_TOPICS.map((item, idx) => ({
+    id: item.id,
+    sortOrder: idx + 1,
+    icon: item.icon,
+    isPro: item.isPro,
+    title: item.title,
+    subtitle: item.subtitle,
+    keywords: item.keywords,
+    updated: item.updated,
+    practiceCount: item.practice.length
+  }));
+}
+
+function getLoadedTopicObject(topicId) {
+  return appState.topicDetailsCache[topicId]
+    || IQ_TOPICS.find(item => item.id === topicId)
+    || null;
+}
+
+function getDynamicTheorySubtitle(count) {
+  const lang = getLang();
+  if (lang === 'en') return `${count} Lessons & Practice`;
+  if (lang === 'ta') return `${count} பாடங்கள் & பயிற்சிகள்`;
+  return `පාඩම් ${count} සහ පෙරහුරු`;
+}
+
 /*************************************************************************
  * 1. EYE-CATCHING TRILINGUAL DASHBOARD + PAID-ONLY REFERRAL CARD
  *************************************************************************/
@@ -56,6 +89,7 @@ export function renderDashboard() {
   const quickPaper = examPapers[0];
   const quickPaperId = quickPaper ? quickPaper.id : 'paper_01';
   const examLabel = getExamLabel(appState.user.targetExam);
+  const totalLessons = getEffectiveTopicsCatalog().length;
 
   const planBadge = appState.user.plan === 'pro'
     ? `<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('pro_active'))}</span>`
@@ -135,7 +169,7 @@ export function renderDashboard() {
               <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-gold-400/15 border border-amber-300 dark:border-gold-400/30 flex items-center justify-center text-xl shrink-0">📖</div>
               <div class="min-w-0">
                 <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(t('theory_card_title'))}</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(t('theory_card_sub'))}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(getDynamicTheorySubtitle(totalLessons))}</p>
               </div>
             </div>
             <span class="text-slate-400 text-lg shrink-0">›</span>
@@ -334,7 +368,6 @@ export async function saveProfileEdits() {
     btn.textContent = '...';
   }
 
-  // Verify Unique Nickname before saving
   const { data: isAvail } = await sb.rpc('check_nickname_available', {
     p_nickname: nick,
     p_exclude_uid: appState.user.id
@@ -637,9 +670,15 @@ export async function retryMistake(globalIdx, chosenIdx) {
 }
 
 /*************************************************************************
- * 6. FULL TRILINGUAL IQ THEORY & PRACTICE ARENA
+ * 6. LIVE SUPABASE TRILINGUAL IQ THEORY & PRACTICE ARENA
  *************************************************************************/
 export function renderTheoryArena() {
+  if (!appState.topicsCatalogAttempted && appState.session) {
+    fetchTopicsCatalog().then(() => {
+      if (appState.topicsLoadedFromDb) appHooks.renderApp();
+    });
+  }
+
   return `
     <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
       <div>
@@ -676,8 +715,9 @@ export function handleTopicSearchInput(val) {
 function renderFilteredTopicCards() {
   const isPro = appState.user.plan === 'pro';
   const q = uiState.topicSearchQuery.trim().toLowerCase();
+  const catalog = getEffectiveTopicsCatalog();
 
-  const filtered = IQ_TOPICS.filter(item => {
+  const filtered = catalog.filter(item => {
     if (!q) return true;
     const haystack = [
       pick(item.title),
@@ -705,9 +745,10 @@ function renderFilteredTopicCards() {
     const locSub = pick(topic.subtitle);
     const locUpdated = pick(topic.updated);
     const safeTitleArg = escapeHtml(locTitle).replace(/'/g, "\\'");
+    const qCount = Number(topic.practiceCount) || 0;
 
     return `
-      <button onclick="${locked ? `promptProUpgrade('${safeTitleArg}')` : `openTopic('${topic.id}')`}"
+      <button onclick="${locked ? `promptProUpgrade('${safeTitleArg}')` : `openTopic('${escapeHtml(topic.id)}')`}"
         class="action-tile text-left surface-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${locked ? 'opacity-85 hover:border-amber-400' : 'hover:border-amber-500 dark:hover:border-gold-400'}">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-3 min-w-0">
@@ -726,22 +767,51 @@ function renderFilteredTopicCards() {
         </div>
         <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-700/60">
           <span>📅 ${escapeHtml(locUpdated)}</span>
-          <span class="font-bold text-amber-700 dark:text-gold-400">${escapeHtml(t('questions_label'))} ${topic.practice.length} →</span>
+          <span class="font-bold text-amber-700 dark:text-gold-400">${escapeHtml(t('questions_label'))} ${qCount} →</span>
         </div>
       </button>
     `;
   }).join('');
 }
 
-export function openTopic(topicId) {
+export async function openTopic(topicId) {
   uiState.activeTopicId = topicId;
   uiState.activeTopicSubTab = 'theory';
+
+  if (appState.topicDetailsCache[topicId]) {
+    uiState.topicDetailLoading = false;
+    appHooks.renderApp();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+
+  uiState.topicDetailLoading = true;
   appHooks.renderApp();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  const res = await fetchTopicDetail(topicId);
+  uiState.topicDetailLoading = false;
+
+  if (!res.ok) {
+    const meta = getEffectiveTopicsCatalog().find(item => item.id === topicId);
+    const title = meta ? pick(meta.title) : topicId;
+    uiState.activeTopicId = null;
+    appHooks.renderApp();
+
+    if (res.reason === 'pro_required') {
+      promptProUpgrade(title);
+    } else {
+      showToast('පාඩම පූරණය කිරීමේ දෝෂයකි. නැවත උත්සාහ කරන්න.', 'error', 3500);
+    }
+    return;
+  }
+
+  appHooks.renderApp();
 }
 
 export function closeTopicDetail() {
   uiState.activeTopicId = null;
+  uiState.topicDetailLoading = false;
   appHooks.renderApp();
 }
 
@@ -751,8 +821,8 @@ export function setTopicSubTab(tab) {
 }
 
 export function resetTopicPractice(topicId) {
-  const topic = IQ_TOPICS.find(item => item.id === topicId);
-  if (!topic) return;
+  const topic = getLoadedTopicObject(topicId);
+  if (!topic || !Array.isArray(topic.practice)) return;
 
   topic.practice.forEach(q => {
     delete uiState.practiceAnswers[q.id];
@@ -764,10 +834,18 @@ export function resetTopicPractice(topicId) {
 }
 
 export function renderTopicDetail() {
-  const topic = IQ_TOPICS.find(item => item.id === uiState.activeTopicId);
+  if (uiState.topicDetailLoading) {
+    return renderSkeletonView(t('loading_data'));
+  }
+
+  const topic = getLoadedTopicObject(uiState.activeTopicId);
   if (!topic) return renderTheoryArena();
 
-  const answeredInTopic = topic.practice.filter(q => uiState.practiceAnswers[q.id] !== undefined).length;
+  const theoryItems = Array.isArray(topic.theory) ? topic.theory : [];
+  const practiceItems = Array.isArray(topic.practice) ? topic.practice : [];
+  const worked = topic.workedExample || {};
+
+  const answeredInTopic = practiceItems.filter(q => uiState.practiceAnswers[q.id] !== undefined).length;
   const locTitle = pick(topic.title);
   const locSub = pick(topic.subtitle);
   const locUpdated = pick(topic.updated);
@@ -779,7 +857,7 @@ export function renderTopicDetail() {
           <button onclick="closeTopicDetail()" aria-label="Back"
             class="w-9 h-9 rounded-xl surface-subtle flex items-center justify-center text-slate-800 dark:text-white font-bold no-print shrink-0">←</button>
           <div class="min-w-0">
-            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white truncate">${topic.icon} ${escapeHtml(locTitle)}</h1>
+            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white truncate">${topic.icon || '📘'} ${escapeHtml(locTitle)}</h1>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(locSub)} • ${escapeHtml(locUpdated)}</p>
           </div>
         </div>
@@ -793,24 +871,41 @@ export function renderTopicDetail() {
           ${escapeHtml(t('tab_theory'))}
         </button>
         <button onclick="setTopicSubTab('practice')" class="py-2 rounded-xl text-xs font-extrabold transition ${uiState.activeTopicSubTab === 'practice' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
-          ${escapeHtml(t('tab_practice'))} (${topic.practice.length})
+          ${escapeHtml(t('tab_practice'))} (${practiceItems.length})
         </button>
       </div>
 
       ${uiState.activeTopicSubTab === 'theory' ? `
         <div class="space-y-3">
-          ${topic.theory.map(item => `
-            <article class="surface-card rounded-2xl p-4">
-              <h2 class="text-sm font-extrabold text-amber-700 dark:text-gold-400 mb-1.5">${escapeHtml(pick(item.title))}</h2>
+          ${theoryItems.map(item => `
+            <article class="surface-card rounded-2xl p-4 space-y-2">
+              <h2 class="text-sm font-extrabold text-amber-700 dark:text-gold-400">${escapeHtml(pick(item.title))}</h2>
               <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(pick(item.desc))}</p>
+              ${item.formula ? `
+                <div class="bg-amber-50 dark:bg-midnight-950 border border-amber-300/70 dark:border-gold-400/30 rounded-xl px-3 py-2 text-xs font-mono font-bold text-amber-900 dark:text-gold-300 overflow-x-auto">
+                  ${escapeHtml(pick(item.formula))}
+                </div>
+              ` : ''}
+              ${item.diagram_svg ? `
+                <div class="flex justify-center bg-slate-50 dark:bg-midnight-950/80 border border-slate-200 dark:border-slate-700/70 rounded-xl p-3 overflow-x-auto">
+                  ${item.diagram_svg}
+                </div>
+              ` : ''}
             </article>
           `).join('')}
 
-          <div class="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-4">
-            <h2 class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 mb-1">${escapeHtml(t('worked_example'))}</h2>
-            <p class="text-sm font-bold text-slate-900 dark:text-white mb-1">${escapeHtml(pick(topic.workedExample.q))}</p>
-            <p class="text-xs text-emerald-900 dark:text-emerald-100 leading-relaxed">${escapeHtml(pick(topic.workedExample.steps))}</p>
-          </div>
+          ${worked.q ? `
+            <div class="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-4 space-y-1.5">
+              <h2 class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">${escapeHtml(t('worked_example'))}</h2>
+              <p class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(pick(worked.q))}</p>
+              <p class="text-xs text-emerald-900 dark:text-emerald-100 leading-relaxed">${escapeHtml(pick(worked.steps))}</p>
+              ${worked.diagram_svg ? `
+                <div class="pt-2 flex justify-center overflow-x-auto">
+                  ${worked.diagram_svg}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
 
           <button onclick="setTopicSubTab('practice')" class="no-print w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 transition">
             ${escapeHtml(t('start_practice_btn'))}
@@ -821,15 +916,15 @@ export function renderTopicDetail() {
           <!-- Easy 1-Click Practice Refresh Bar -->
           <div class="no-print flex items-center justify-between gap-2 surface-subtle rounded-2xl px-3.5 py-2.5">
             <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
-              ${escapeHtml(t('answered_label'))}: <strong class="text-amber-700 dark:text-gold-400">${answeredInTopic}/${topic.practice.length}</strong>
+              ${escapeHtml(t('answered_label'))}: <strong class="text-amber-700 dark:text-gold-400">${answeredInTopic}/${practiceItems.length}</strong>
             </span>
-            <button onclick="resetTopicPractice('${topic.id}')"
+            <button onclick="resetTopicPractice('${escapeHtml(topic.id)}')"
               class="inline-flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-gold-400/15 dark:hover:bg-gold-400/25 border border-amber-300 dark:border-gold-400/40 text-amber-900 dark:text-gold-300 text-xs font-extrabold px-3 py-1.5 rounded-xl transition">
               ${escapeHtml(t('reset_practice_btn'))}
             </button>
           </div>
 
-          ${topic.practice.map((q, idx) => {
+          ${practiceItems.map((q, idx) => {
             const chosen = uiState.practiceAnswers[q.id];
             const answered = chosen !== undefined;
             return `
@@ -841,6 +936,11 @@ export function renderTopicDetail() {
                   </button>
                 </div>
                 <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-3">${escapeHtml(pick(q.q))}</h2>
+                ${q.diagram_svg ? `
+                  <div class="mb-3 flex justify-center bg-slate-50 dark:bg-midnight-950/80 border border-slate-200 dark:border-slate-700/70 rounded-xl p-2.5 overflow-x-auto">
+                    ${q.diagram_svg}
+                  </div>
+                ` : ''}
                 <div class="space-y-2">
                   ${q.options.map((opt, oIdx) => {
                     let cls = 'bg-slate-50 dark:bg-midnight-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-500';
@@ -850,7 +950,7 @@ export function renderTopicDetail() {
                       else cls = 'bg-slate-50/50 dark:bg-midnight-950/40 border-slate-200 dark:border-slate-800 text-slate-400';
                     }
                     return `
-                      <button ${answered ? 'disabled' : ''} onclick="handlePracticeAnswer('${q.id}', ${oIdx})"
+                      <button ${answered ? 'disabled' : ''} onclick="handlePracticeAnswer('${escapeHtml(q.id)}', ${oIdx})"
                         class="w-full text-left border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm transition flex items-center justify-between ${cls}">
                         <span><strong class="mr-2">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${escapeHtml(pick(opt))}</span>
                         ${answered && oIdx === q.correct ? '<span>✅</span>' : (answered && oIdx === chosen ? '<span>❌</span>' : '')}
@@ -868,7 +968,7 @@ export function renderTopicDetail() {
           }).join('')}
 
           ${answeredInTopic > 0 ? `
-            <button onclick="resetTopicPractice('${topic.id}')" class="no-print w-full surface-card hover:border-amber-400 text-amber-700 dark:text-gold-400 font-extrabold text-xs py-3 rounded-xl transition">
+            <button onclick="resetTopicPractice('${escapeHtml(topic.id)}')" class="no-print w-full surface-card hover:border-amber-400 text-amber-700 dark:text-gold-400 font-extrabold text-xs py-3 rounded-xl transition">
               ${escapeHtml(t('reset_practice_btn'))}
             </button>
           ` : ''}
@@ -879,8 +979,8 @@ export function renderTopicDetail() {
 }
 
 export async function handlePracticeAnswer(qId, selectedIdx) {
-  const topic = IQ_TOPICS.find(item => item.id === uiState.activeTopicId);
-  if (!topic) return;
+  const topic = getLoadedTopicObject(uiState.activeTopicId);
+  if (!topic || !Array.isArray(topic.practice)) return;
   const q = topic.practice.find(item => item.id === qId);
   if (!q) return;
 
