@@ -193,12 +193,6 @@ export function clearPendingReferralCode() {
   } catch (e) {}
 }
 
-export function getMyReferralLink() {
-  const code = appState.user.referralCode || '';
-  const base = SECURITY_CONFIG.CANONICAL_APP_URL;
-  return code ? `${base}?ref=${encodeURIComponent(code)}` : base;
-}
-
 export function canInviteFriends() {
   return Boolean(appState.user.hasPaidPro || appState.user.role === 'admin');
 }
