@@ -438,7 +438,7 @@ export async function claimReferralCode(rawCode, { silent = false } = {}) {
         referrer_limit_reached: t('ref_err_limit'),
         invalid_code: t('ref_err_invalid')
       };
-      showToast(msgMap[reason] || t('ref_err_invalid'), 'error', 4000);
+      showToast(msgMap[reason] || `Referral Error: ${reason}`, 'error', 5000);
     }
     return { ok: false, reason };
   } catch (err) {
