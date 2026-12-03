@@ -1,11 +1,11 @@
-  /*************************************************************************
- * IQ Guru (IQ ගුරු) — Global State, Verified DB Sync, Referrals (+7d PRO),
+/*************************************************************************
+ * IQ Guru (IQ ගුරු) — Global State, Live DB IQ Topics, Paid-Only Referrals,
  *                     Feedback / Bug Reports & Trilingual UI Utilities
  * File: js/state-utils.js
  *************************************************************************/
 
 import { sb, SECURITY_CONFIG, escapeHtml, sanitizeUtmValue } from './security-supabase.js';
-import { EXAM_OPTIONS, FAQ_ITEMS, FALLBACK_LEADERBOARD, getPaperById, getQuestionById } from './data.js';
+import { EXAM_OPTIONS, FAQ_ITEMS, FALLBACK_LEADERBOARD, IQ_TOPICS, getPaperById, getQuestionById } from './data.js';
 import { t, pick } from './i18n.js';
 
 const THEME_KEY = 'iq_guru_theme';
@@ -49,9 +49,15 @@ export const appState = {
     referralCode: '',
     referredBy: null,
     referralCount: 0,
+    hasPaidPro: false,
+    referralRewarded: false,
     lastDailyDate: null,
     dailyChallengeDone: false
   },
+  topicsCatalog: [],
+  topicDetailsCache: {},
+  topicsLoadedFromDb: false,
+  topicsCatalogAttempted: false,
   completedPapers: [],
   mistakeBank: loadLocalMistakes(),
   liveLeaderboard: [],
@@ -68,6 +74,7 @@ export const uiState = {
 
   activeTopicId: null,
   activeTopicSubTab: 'theory',
+  topicDetailLoading: false,
   topicSearchQuery: '',
   practiceAnswers: {},
 
@@ -104,6 +111,7 @@ export function resetSessionState() {
   }
   uiState.activeExam = null;
   uiState.activeTopicId = null;
+  uiState.topicDetailLoading = false;
 
   appState.session = null;
   appState.authLoading = false;
@@ -129,20 +137,84 @@ export function resetSessionState() {
     lastDailyDate: null,
     dailyChallengeDone: false
   };
+  appState.topicsCatalog = [];
+  appState.topicDetailsCache = {};
+  appState.topicsLoadedFromDb = false;
+  appState.topicsCatalogAttempted = false;
   appState.completedPapers = [];
   appState.adminSlips = [];
   appState.adminFeedbacks = [];
 }
 
 /*************************************************************************
- * 2. LOCAL PERSISTENCE (TRILINGUAL MISTAKES, UTM, REFERRAL, THEME)
+ * 2. LIVE DATABASE IQ TOPICS CATALOG & SERVER-GATED DETAIL LOADER
+ *************************************************************************/
+export async function fetchTopicsCatalog() {
+  if (!appState.session) return;
+  appState.topicsCatalogAttempted = true;
+  try {
+    const { data, error } = await sb.rpc('get_iq_topics_catalog');
+    if (error) {
+      console.error('Topics catalog RPC error:', error);
+      return;
+    }
+    if (Array.isArray(data) && data.length > 0) {
+      appState.topicsCatalog = data.map(row => ({
+        id: row.id,
+        sortOrder: row.sort_order,
+        icon: row.icon || '📘',
+        isPro: Boolean(row.is_pro),
+        title: row.title_json,
+        subtitle: row.subtitle_json,
+        keywords: row.keywords || '',
+        updated: row.updated_json,
+        practiceCount: Number(row.practice_count) || 0
+      }));
+      appState.topicsLoadedFromDb = true;
+    }
+  } catch (e) {
+    console.error('Topics catalog load skipped:', e);
+  }
+}
+
+export async function fetchTopicDetail(topicId) {
+  if (!topicId) return { ok: false, reason: 'invalid' };
+
+  if (appState.topicDetailsCache[topicId]) {
+    return { ok: true, topic: appState.topicDetailsCache[topicId] };
+  }
+
+  if (appState.topicsLoadedFromDb) {
+    try {
+      const { data, error } = await sb.rpc('get_iq_topic_detail', { p_topic_id: topicId });
+      if (error) throw error;
+      if (data?.ok && data?.topic) {
+        appState.topicDetailsCache[topicId] = data.topic;
+        return { ok: true, topic: data.topic };
+      }
+      return { ok: false, reason: data?.reason || 'not_found' };
+    } catch (err) {
+      console.error('Topic detail RPC error:', err);
+      return { ok: false, reason: 'network_error' };
+    }
+  }
+
+  const local = IQ_TOPICS.find(item => item.id === topicId);
+  if (local) {
+    appState.topicDetailsCache[topicId] = local;
+    return { ok: true, topic: local };
+  }
+  return { ok: false, reason: 'not_found' };
+}
+
+/*************************************************************************
+ * 3. LOCAL PERSISTENCE (TRILINGUAL MISTAKES, UTM, REFERRAL, THEME)
  *************************************************************************/
 export function loadLocalMistakes() {
   try {
     const raw = localStorage.getItem(MISTAKES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    // Re-hydrate with latest trilingual question objects whenever possible
     return parsed.map(item => (item?.id ? (getQuestionById(item.id) || item) : item));
   } catch (e) {
     return [];
@@ -272,7 +344,7 @@ export function toggleTheme() {
 }
 
 /*************************************************************************
- * 3. VERIFIED SUPABASE DATABASE SYNC
+ * 4. VERIFIED SUPABASE DATABASE SYNC
  *************************************************************************/
 export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = {}) {
   if (!appState.user.id) {
@@ -414,7 +486,7 @@ export async function fetchLiveLeaderboard(filter = 'සියලුම') {
 }
 
 /*************************************************************************
- * 4. REFERRAL SYSTEM (+7 DAYS FREE PRO TO INVITER / +3 DAYS TO FRIEND)
+ * 5. PAID-ONLY REFERRAL SYSTEM (RS. 150 DISCOUNT + +5 PRO DAYS FOR INVITER)
  *************************************************************************/
 export async function claimReferralCode(rawCode, { silent = false } = {}) {
   if (!appState.user.id) return { ok: false };
@@ -438,7 +510,7 @@ export async function claimReferralCode(rawCode, { silent = false } = {}) {
     }
 
     const reason = data?.reason || 'invalid_code';
-    if (reason === 'already_claimed' || reason === 'self_referral') {
+    if (reason === 'already_claimed' || reason === 'self_referral' || reason === 'already_paid') {
       clearPendingReferralCode();
     }
 
@@ -466,6 +538,7 @@ export function openReferralModal() {
     appHooks.navigateTo('pro');
     return;
   }
+
   const code = appState.user.referralCode || '...';
   const link = getMyReferralLink();
   const count = appState.user.referralCount || 0;
@@ -517,12 +590,13 @@ export async function submitManualReferralCode(inputId = 'pro-ref-code') {
     btn.disabled = false;
   }
 }
+
 export function copyReferralLink() {
   copyText(getMyReferralLink(), 'Invite Link');
 }
 
 /*************************************************************************
- * 5. FEEDBACK & QUESTION BUG REPORT SYSTEM (LIVE SUPABASE)
+ * 6. FEEDBACK & QUESTION BUG REPORT SYSTEM (LIVE SUPABASE)
  *************************************************************************/
 export function openFeedbackModal(presetCategory = 'suggestion', contextRef = '') {
   if (!appState.session) {
@@ -643,7 +717,7 @@ export async function submitFeedback(e) {
 }
 
 /*************************************************************************
- * 6. FIXED EXAM SELECTOR & PRO EXPIRY REMINDER
+ * 7. FIXED EXAM SELECTOR & PRO EXPIRY REMINDER
  *************************************************************************/
 export async function updateUserTargetExam(rawExamName) {
   const cleanExam = EXAM_OPTIONS.includes(rawExamName) ? rawExamName : 'General IQ';
@@ -699,7 +773,7 @@ export function renderProExpiryBanner() {
 }
 
 /*************************************************************************
- * 7. STATS, LEVELS, TOASTS, MODALS & SHARED FRAGMENTS
+ * 8. STATS, LEVELS, TOASTS, MODALS & SHARED FRAGMENTS
  *************************************************************************/
 export function getLevelInfo(xp) {
   if (xp >= 600) return { level: 4, title: 'Exam Ready', nextXp: 1000, pct: 100, color: 'text-amber-600 dark:text-gold-400' };
