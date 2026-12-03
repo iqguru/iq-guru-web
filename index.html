@@ -3,11 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IQ Guru (IQ ගුරු) | ශ්‍රී ලංකා රජයේ තරග විභාග IQ පුහුණු වේදිකාව - MSO, SLFS, SLAS</title>
+  <title>IQ Guru (IQ ගුරු) | Sri Lanka Government Competitive Exam IQ Platform</title>
+
+  <!-- PWA Manifest & Mobile Web App Meta -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="IQ Guru" />
 
   <!-- Primary SEO & Security Meta Tags -->
-  <meta name="description" content="ශ්‍රී ලංකා රජයේ තරග විභාග (MSO, SLFS, පුස්තකාලයාධිපති, SLAS/SLEAS, IRD, Banking, Law) සඳහා IQ සිද්ධාන්ත, කෙටි ක්‍රම, Timed Model Papers සහ Weekly Scoreboard." />
-  <meta name="keywords" content="IQ Guru, IQ ගුරු, Sri Lanka Government Exams, MSO 2026, SLFS 2026, SLAS IQ, IRD Exam, Sinhala IQ Model Papers, රජයේ තරග විභාග, බුද්ධි පරීක්ෂණ" />
+  <meta name="description" content="Trilingual (Sinhala, English, Tamil) IQ Theory, Shortcuts, Timed Model Papers, Daily 5-Minute Challenge & Weekly Scoreboard for MSO, SLFS, SLAS, IRD, Banking, Law & Gov Exams." />
+  <meta name="keywords" content="IQ Guru, IQ ගුරු, Sri Lanka Government Exams, MSO 2026, SLFS 2026, SLAS IQ, IRD Exam, Sinhala English Tamil IQ Model Papers" />
   <meta name="robots" content="index, follow" />
   <meta name="author" content="IQ Guru - IQ ගුරු" />
   <meta name="theme-color" content="#0B132B" />
@@ -19,14 +26,14 @@
   <meta property="og:url" content="https://iq-guru-web.vercel.app/" />
   <meta property="og:locale" content="si_LK" />
   <meta property="og:site_name" content="IQ Guru (IQ ගුරු)" />
-  <meta property="og:title" content="IQ Guru (IQ ගුරු) | රජයේ තරග විභාග IQ පුහුණු වේදිකාව" />
-  <meta property="og:description" content="නොමිලේ Diagnostic IQ Model Paper එකක් සමඟ පටන් ගන්න. MSO, SLFS, පුස්තකාලයාධිපති සහ SLAS විභාග සඳහා කෙටි ක්‍රම සහ Timed Practice." />
+  <meta property="og:title" content="IQ Guru (IQ ගුරු) | Sri Lanka Gov Exam IQ Platform" />
+  <meta property="og:description" content="Practice in Sinhala, English or Tamil. Daily 5-Min Challenge, Timed Model Papers & Free PRO Referral Rewards." />
   <meta property="og:image" content="https://placehold.co/1200x630/0B132B/F5C542?text=IQ+Guru+%E2%80%A2+Sri+Lanka+Gov+Exam+Prep" />
 
   <!-- Twitter Card Meta Tags -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="IQ Guru (IQ ගුරු) | රජයේ තරග විභාග IQ පුහුණු වේදිකාව" />
-  <meta name="twitter:description" content="MSO, SLFS, පුස්තකාලයාධිපති සහ SLAS විභාග සඳහා IQ Theory, Timed Papers සහ Scoreboard." />
+  <meta name="twitter:title" content="IQ Guru (IQ ගුරු) | Sri Lanka Gov Exam IQ Platform" />
+  <meta name="twitter:description" content="Trilingual IQ Theory, Timed Model Papers, Daily 5-Min Challenge & Weekly Scoreboard." />
   <meta name="twitter:image" content="https://placehold.co/1200x630/0B132B/F5C542?text=IQ+Guru+%E2%80%A2+Sri+Lanka+Gov+Exam+Prep" />
 
   <!-- JSON-LD Structured Data -->
@@ -51,21 +58,21 @@
       {
         "@type": "Course",
         "@id": "https://iq-guru-web.vercel.app/#course",
-        "name": "ශ්‍රී ලංකා රජයේ තරග විභාග IQ පුහුණු වේදිකාව (MSO, SLFS, Librarian, SLAS)",
-        "description": "සිංහල, ඉංග්‍රීසි සහ දෙමළ අතුරුමුහුණත් සහිත IQ සිද්ධාන්ත, කෙටි ක්‍රම, Timed Model Papers සහ Weekly Scoreboard.",
+        "name": "Sri Lanka Government Competitive Exam IQ Prep (MSO, SLFS, SLAS, IRD, Banking)",
+        "description": "Trilingual IQ Theory, Shortcuts, Timed Model Papers, Daily 5-Minute Challenge and Weekly Scoreboard.",
         "provider": { "@id": "https://iq-guru-web.vercel.app/#organization" },
         "inLanguage": ["si", "en", "ta"],
         "offers": [
           {
             "@type": "Offer",
-            "name": "මාසික සැලසුම (Monthly Pass - දින 30)",
+            "name": "Monthly Pass (30 Days)",
             "price": "900",
             "priceCurrency": "LKR",
             "availability": "https://schema.org/InStock"
           },
           {
             "@type": "Offer",
-            "name": "3-මාසික විභාග සැලසුම (3-Month Pass - දින 90)",
+            "name": "3-Month Exam Pass (90 Days)",
             "price": "2200",
             "priceCurrency": "LKR",
             "availability": "https://schema.org/InStock"
@@ -137,7 +144,7 @@
 
     <!-- Print-Only Document Header -->
     <div class="print-only-header">
-      <div style="font-size: 18px; font-weight: 800;">IQ Guru (IQ ගුරු) — රජයේ තරග විභාග අධ්‍යයන සාරාංශය</div>
+      <div style="font-size: 18px; font-weight: 800;">IQ Guru (IQ ගුරු) — Study Summary & Analytics</div>
       <div style="font-size: 12px; margin-top: 4px;">WhatsApp: 070 252 9347 • https://iq-guru-web.vercel.app</div>
     </div>
 
@@ -167,7 +174,7 @@
       <!-- Right Controls: Language, Theme, XP, Admin, Logout -->
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <label for="lang-switcher" class="sr-only">Language</label>
-        <select id="lang-switcher" onchange="changeLanguage(this.value)" aria-label="භාෂාව තෝරන්න / Select Language"
+        <select id="lang-switcher" onchange="changeLanguage(this.value)" aria-label="Select Language"
           class="h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-midnight-800 dark:hover:bg-midnight-700 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold text-slate-800 dark:text-gold-400 px-1.5 sm:px-2 focus:outline-none cursor-pointer">
           <option value="si">සිං</option>
           <option value="en">EN</option>
@@ -209,7 +216,7 @@
         ↑
       </button>
 
-      <a href="https://wa.me/94702529347?text=%E0%B6%86%E0%B6%BA%E0%B7%94%E0%B6%B6%E0%B7%9D%E0%B7%80%E0%B6%B1%E0%B7%8A%20IQ%20Guru!%202026%20%E0%B6%BB%E0%B6%A2%E0%B6%BA%E0%B7%9A%20%E0%B7%80%E0%B7%92%E0%B6%B7%E0%B7%8F%E0%B6%9C%20Web%20App%20%E0%B7%83%E0%B7%84%20PRO%20%E0%B7%83%E0%B7%90%E0%B6%BD%E0%B7%83%E0%B7%94%E0%B6%B8%E0%B7%8A%20%E0%B6%9C%E0%B7%90%E0%B6%B1%20%E0%B7%80%E0%B7%92%E0%B7%83%E0%B7%8A%E0%B6%AD%E0%B6%BB%20%E0%B6%AF%E0%B7%90%E0%B6%B1%E0%B6%9C%E0%B6%B1%E0%B7%8A%E0%B6%B1%20%E0%B6%9A%E0%B7%90%E0%B6%B8%E0%B6%AD%E0%B7%92%E0%B6%BA%E0%B7%92."
+      <a href="https://wa.me/94702529347?text=Hello%20IQ%20Guru!%20I%20would%20like%20to%20know%20more%20about%20the%20Exam%20Prep%20Platform%20and%20PRO%20passes."
         target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Support"
         class="group relative flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full p-3 shadow-xl hover:scale-105 active:scale-95 transition">
         <span data-i18n="whatsapp_support" class="hidden sm:inline-block max-w-0 overflow-hidden group-hover:max-w-[140px] transition-all duration-300 whitespace-nowrap text-xs font-bold pl-1">
