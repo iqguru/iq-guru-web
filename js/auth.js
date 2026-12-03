@@ -32,6 +32,7 @@ import {
   showToast,
   openModal,
   closeModal,
+  fetchTopicsCatalog,
   renderAppFooter
 } from './state-utils.js';
 
@@ -227,6 +228,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
       }
 
     const tasks = [
+      fetchTopicsCatalog(),
       fetchUserExamAttempts(uid),
       fetchLiveLeaderboard(uiState.rankFilter)
     ];
