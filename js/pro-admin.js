@@ -1,6 +1,6 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Trilingual PRO Plans, Bank Slip Upload,
- *                     Live Admin Panel (Slips + Feedbacks Inbox + CSV)
+ * IQ Guru (IQ ගුරු) — Trilingual PRO Plans, Rs. 150 Referral Discount,
+ *                     Bank Slip Upload & Admin Panel (Slips + Feedbacks + CSV)
  * File: js/pro-admin.js
  *************************************************************************/
 
@@ -21,6 +21,8 @@ import {
   uiState,
   appHooks,
   getUtmData,
+  canInviteFriends,
+  hasReferralDiscount,
   renderProExpiryBanner,
   showToast,
   openModal,
@@ -29,7 +31,7 @@ import {
 } from './state-utils.js';
 
 /*************************************************************************
- * 1. TRILINGUAL PRO SUBSCRIPTION VIEW
+ * 1. TRILINGUAL PRO SUBSCRIPTION VIEW (WITH RS. 150 REFERRAL DISCOUNT)
  *************************************************************************/
 export function setSelectedPlanType(planType) {
   uiState.selectedPlanType = planType === 'monthly' ? 'monthly' : '3month';
@@ -44,8 +46,17 @@ export function setSelectedPayMethod(method) {
 export function renderProUpgrade() {
   const isPro = appState.user.plan === 'pro';
   const isPending = appState.user.plan === 'pending';
+  const isPaidMember = canInviteFriends();
+  const hasDiscount = hasReferralDiscount();
+  const discount = hasDiscount ? 150 : 0;
+
+  const monthlyFinal = 900 - discount;
+  const threeMonthFinal = 2200 - discount;
+
   const is3Month = uiState.selectedPlanType === '3month';
-  const priceStr = is3Month ? 'Rs. 2,200/-' : 'Rs. 900/-';
+  const finalAmount = is3Month ? threeMonthFinal : monthlyFinal;
+  const priceStr = `Rs. ${finalAmount.toLocaleString('en-US')}/-`;
+
   const expiryLabel = appState.user.planExpiresAt
     ? ` • ${t('valid_until')}: ${new Date(appState.user.planExpiresAt).toLocaleDateString('en-LK')}`
     : '';
@@ -80,21 +91,46 @@ export function renderProUpgrade() {
         </div>
       ` : ''}
 
-      <!-- Free Referral Alternative -->
-      <button onclick="openReferralModal()"
-        class="action-tile w-full text-left bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">${escapeHtml(t('ref_card_title'))}</div>
-          <div class="text-[11px] text-emerald-700 dark:text-emerald-200/80 mt-0.5 truncate">${escapeHtml(t('ref_card_sub'))}</div>
+      <!-- Paid PRO Members ONLY: Invite Friends & Earn +5 Extra Days -->
+      ${isPaidMember ? `
+        <button onclick="openReferralModal()"
+          class="action-tile w-full text-left bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">${escapeHtml(t('ref_card_title'))}</div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-200/80 mt-0.5 truncate">${escapeHtml(t('ref_card_sub'))}</div>
+          </div>
+          <span class="shrink-0 bg-emerald-600 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl">${escapeHtml(t('ref_card_cta'))}</span>
+        </button>
+      ` : hasDiscount ? `
+        <!-- Active Rs. 150 Discount Banner for Referred First-Time Buyer -->
+        <div class="bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-400 rounded-2xl px-4 py-3 text-xs font-extrabold text-emerald-800 dark:text-emerald-300 text-center">
+          ${escapeHtml(t('ref_discount_active'))}
         </div>
-        <span class="shrink-0 bg-emerald-600 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl">${escapeHtml(t('ref_card_cta'))}</span>
-      </button>
+      ` : `
+        <!-- Apply Friend's PRO Code for Rs. 150 Discount -->
+        <div class="surface-subtle rounded-2xl p-3.5 space-y-2 border-amber-400/35">
+          <label for="pro-ref-code" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+            🎟️ ${escapeHtml(t('ref_claim_label'))}
+          </label>
+          <div class="flex gap-2">
+            <input id="pro-ref-code" type="text" maxlength="16" placeholder="${escapeHtml(t('ref_claim_placeholder'))}"
+              class="flex-1 uppercase font-mono bg-white dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none" />
+            <button id="claim-ref-btn" onclick="submitManualReferralCode('pro-ref-code')" class="gold-gradient text-midnight-950 text-xs font-extrabold px-4 py-2 rounded-xl shadow">
+              ${escapeHtml(t('ref_claim_btn'))}
+            </button>
+          </div>
+        </div>
+      `}
 
+      <!-- Plan Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button onclick="setSelectedPlanType('monthly')"
           class="action-tile text-left rounded-2xl p-4 border transition ${!is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
           <div class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400">${escapeHtml(t('monthly_pass'))}</div>
-          <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">Rs. 900<span class="text-sm font-bold text-slate-500">/-</span></div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-2xl font-extrabold text-slate-900 dark:text-white">Rs. ${monthlyFinal.toLocaleString('en-US')}<span class="text-sm font-bold text-slate-500">/-</span></span>
+            ${hasDiscount ? `<span class="text-xs line-through text-slate-400 font-bold">Rs. 900</span>` : ''}
+          </div>
           <ul class="text-xs text-slate-600 dark:text-slate-300 mt-3 space-y-1.5">
             <li>${escapeHtml(t('pro_feat_1'))}</li>
             <li>${escapeHtml(t('pro_feat_2'))}</li>
@@ -106,7 +142,10 @@ export function renderProUpgrade() {
           class="action-tile text-left rounded-2xl p-4 border relative transition ${is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
           <span class="absolute -top-2.5 right-3 gold-gradient text-midnight-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow">${escapeHtml(t('best_value'))}</span>
           <div class="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400">${escapeHtml(t('three_month_pass'))}</div>
-          <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">Rs. 2,200<span class="text-sm font-bold text-slate-500">/-</span></div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-2xl font-extrabold text-slate-900 dark:text-white">Rs. ${threeMonthFinal.toLocaleString('en-US')}<span class="text-sm font-bold text-slate-500">/-</span></span>
+            ${hasDiscount ? `<span class="text-xs line-through text-slate-400 font-bold">Rs. 2,200</span>` : ''}
+          </div>
           <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">${escapeHtml(t('save_500_note'))}</div>
           <ul class="text-xs text-slate-600 dark:text-slate-300 mt-2.5 space-y-1.5">
             <li>${escapeHtml(t('pro_feat_1'))}</li>
@@ -129,9 +168,9 @@ export function renderProUpgrade() {
         <div class="surface-card rounded-2xl p-5 text-center space-y-3">
           <div class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(t('payhere_note'))}</div>
           <div class="text-xl font-extrabold text-amber-700 dark:text-gold-400">
-            ${is3Month ? 'Rs. 2,200.00 (90 Days)' : 'Rs. 900.00 (30 Days)'}
+            ${priceStr} (${is3Month ? '90 Days' : '30 Days'})
           </div>
-          <a href="https://wa.me/94702529347?text=IQ%20Guru%20PRO%20Pass%20(${is3Month ? 'Rs.2200' : 'Rs.900'})%20-%20Email:%20${encodeURIComponent(appState.user.email)}"
+          <a href="https://wa.me/94702529347?text=IQ%20Guru%20PRO%20Pass%20(${encodeURIComponent(priceStr)})%20-%20Email:%20${encodeURIComponent(appState.user.email)}"
             target="_blank" rel="noopener noreferrer"
             class="block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm py-3 rounded-xl shadow-lg transition">
             ${escapeHtml(t('wa_instant_btn'))}
@@ -198,7 +237,7 @@ export function renderProUpgrade() {
 }
 
 /*************************************************************************
- * 2. BANK SLIP UPLOAD (MAGIC-BYTE VALIDATION + PRIVATE RLS STORAGE)
+ * 2. BANK SLIP UPLOAD (SERVER-ENFORCED DISCOUNT PRICING)
  *************************************************************************/
 export async function handleSlipFileChange(event) {
   const file = event.target?.files?.[0];
@@ -236,6 +275,9 @@ export async function submitLiveBankSlip() {
   appHooks.renderApp();
 
   const is3m = uiState.selectedPlanType === '3month';
+  const discount = hasReferralDiscount() ? 150 : 0;
+  const finalAmount = (is3m ? 2200 : 900) - discount;
+
   const mimeExtMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const ext = mimeExtMap[uiState.selectedSlipFile.type] || 'jpg';
   const storagePath = `${appState.user.id}/${Date.now()}_slip.${ext}`;
@@ -252,7 +294,8 @@ export async function submitLiveBankSlip() {
     const { error: dbErr } = await sb.from('payment_slips').insert({
       user_id: appState.user.id,
       plan_type: is3m ? '3month_2200' : 'monthly_900',
-      amount_lkr: is3m ? 2200 : 900,
+      amount_lkr: finalAmount,
+      discount_lkr: discount,
       duration_days: is3m ? 90 : 30,
       payment_method: 'bank_slip',
       slip_storage_path: storagePath,
@@ -281,7 +324,7 @@ export async function submitLiveBankSlip() {
 }
 
 /*************************************************************************
- * 3. LIVE ADMIN CONTROL PANEL (SLIPS + FEEDBACKS INBOX + BULK CSV)
+ * 3. LIVE ADMIN CONTROL PANEL (SLIPS + DISCOUNT BADGE + FEEDBACKS + CSV)
  *************************************************************************/
 export async function fetchAdminData(includeSignedUrls = true) {
   if (appState.user.role !== 'admin') return;
@@ -289,7 +332,7 @@ export async function fetchAdminData(includeSignedUrls = true) {
   try {
     const [slipsRes, totalRes, proRes, fbRes] = await Promise.all([
       sb.from('payment_slips')
-        .select('*, profiles:user_id(nickname, phone)')
+        .select('*, profiles:user_id(nickname, phone, referred_by)')
         .eq('status', 'pending')
         .order('created_at', { ascending: false }),
       sb.from('profiles').select('id', { count: 'exact', head: true }),
@@ -370,7 +413,6 @@ function renderAdminModalBody() {
         <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg">✕</button>
       </div>
 
-      <!-- Compact Stats -->
       <div class="grid grid-cols-3 gap-2 mb-3 shrink-0">
         <div class="surface-subtle rounded-xl p-2 text-center">
           <div class="text-base font-extrabold text-slate-900 dark:text-white">${appState.adminStats.totalUsers}</div>
@@ -386,7 +428,6 @@ function renderAdminModalBody() {
         </div>
       </div>
 
-      <!-- Admin Tabs -->
       <div class="grid grid-cols-3 gap-1 bg-slate-200 dark:bg-midnight-950 p-1 rounded-xl mb-3 shrink-0 text-[11px] font-extrabold">
         <button onclick="setAdminTab('slips')" class="py-1.5 rounded-lg transition ${tab === 'slips' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
           🏦 Slips (${pending.length})
@@ -407,24 +448,31 @@ function renderAdminModalBody() {
             </div>
           ` : pending.map(s => {
             const prof = s.profiles || {};
-            const label = s.plan_type === '3month_2200' ? '3-Month (Rs. 2,200)' : 'Monthly (Rs. 900)';
+            const disc = Number(s.discount_lkr) || 0;
+            const expectedAmt = Number(s.amount_lkr) || (s.plan_type === '3month_2200' ? 2200 : 900);
+            const planLabel = s.plan_type === '3month_2200' ? '3-Month' : 'Monthly';
             const timeStr = new Date(s.created_at).toLocaleString('en-LK');
             const safeSlipId = escapeHtml(s.id);
             return `
-              <div class="surface-subtle border-amber-400/40 rounded-2xl p-3">
-                <div class="flex items-center justify-between text-xs mb-1">
+              <div class="surface-subtle border-amber-400/40 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
                   <span class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(prof.nickname || 'User')}</span>
                   <span class="text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(timeStr)}</span>
                 </div>
-                <div class="text-[11px] text-slate-600 dark:text-slate-300 mb-2">
-                  ${escapeHtml(prof.phone || 'No phone')} • <strong class="text-amber-700 dark:text-gold-400">${label}</strong>
+                <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                  ${escapeHtml(prof.phone || 'No phone')} • <strong class="text-amber-700 dark:text-gold-400">${planLabel}: Rs. ${expectedAmt.toLocaleString('en-US')}/-</strong>
                 </div>
+                ${disc > 0 ? `
+                  <div class="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-400/50 rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                    🎟️ Referral Discount Applied (-Rs. ${disc}) • Approve grants +5 PRO days to Inviter
+                  </div>
+                ` : ''}
                 <a href="${escapeHtml(s.signedUrl)}" target="_blank" rel="noopener noreferrer" title="Open Full Image">
-                  <img src="${escapeHtml(s.signedUrl)}" alt="Bank Slip" class="w-full h-32 object-cover rounded-xl border border-slate-300 dark:border-slate-700 mb-2.5" />
+                  <img src="${escapeHtml(s.signedUrl)}" alt="Bank Slip" class="w-full h-32 object-cover rounded-xl border border-slate-300 dark:border-slate-700" />
                 </a>
                 <div class="grid grid-cols-3 gap-1.5">
-                  <button onclick="adminHandleLiveSlip('${safeSlipId}', 'approve', 30)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold py-2 rounded-lg">Approve 30d<br>(Rs. 900)</button>
-                  <button onclick="adminHandleLiveSlip('${safeSlipId}', 'approve', 90)" class="gold-gradient text-midnight-950 text-[10px] font-extrabold py-2 rounded-lg">Approve 90d<br>(Rs. 2,200)</button>
+                  <button onclick="adminHandleLiveSlip('${safeSlipId}', 'approve', 30)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold py-2 rounded-lg">Approve 30d<br>(Rs. ${900 - disc})</button>
+                  <button onclick="adminHandleLiveSlip('${safeSlipId}', 'approve', 90)" class="gold-gradient text-midnight-950 text-[10px] font-extrabold py-2 rounded-lg">Approve 90d<br>(Rs. ${2200 - disc})</button>
                   <button onclick="adminHandleLiveSlip('${safeSlipId}', 'reject', 0)" class="bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold py-2 rounded-lg">Reject</button>
                 </div>
               </div>
@@ -495,9 +543,12 @@ export async function adminHandleLiveSlip(slipId, action, days) {
 
   try {
     if (action === 'approve') {
-      const { error } = await sb.rpc('admin_approve_slip', { p_slip_id: slipId, p_days: days });
+      const { data, error } = await sb.rpc('admin_approve_slip', { p_slip_id: slipId, p_days: days });
       if (error) throw error;
-      showToast(`👑 PRO Pass (${days} Days) Activated!`, 'gold', 4000);
+      const bonusMsg = data?.rewarded_inviter
+        ? ` (+5d awarded to ${data.rewarded_inviter}!)`
+        : '';
+      showToast(`👑 PRO (${days}d) Activated!${bonusMsg}`, 'gold', 4500);
     } else {
       const { error } = await sb.rpc('admin_reject_slip', { p_slip_id: slipId });
       if (error) throw error;
