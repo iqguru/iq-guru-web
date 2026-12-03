@@ -242,7 +242,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
     if (shouldAutoClaimRef) {
       setTimeout(() => {
-        claimReferralCode(shouldAutoClaimRef, { silent: true });
+        claimReferralCode(shouldAutoClaimRef, { silent: false });
       }, 300);
     }
   }
