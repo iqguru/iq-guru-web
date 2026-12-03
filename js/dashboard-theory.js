@@ -1,12 +1,18 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Eye-Catching Hero Dashboard, Progress Modal,
- *                     Custom Exam Profile, Mistake Bank & Theory Arena
+ * IQ Guru (IQ ගුරු) — Trilingual Hero Dashboard, Daily 5-Min Challenge,
+ *                     Referral Card, Mistake Bank & Trilingual Theory Arena
  * File: js/dashboard-theory.js
  *************************************************************************/
 
-import { escapeHtml } from './security-supabase.js';
-import { EXAM_OPTIONS, IQ_TOPICS, DAILY_SPRINT_QUESTIONS, getPapersForExam } from './data.js';
-import { t } from './i18n.js';
+import { sb, escapeHtml } from './security-supabase.js';
+import {
+  EXAM_OPTIONS,
+  IQ_TOPICS,
+  getExamLabel,
+  getPapersForExam,
+  getDailyChallengeQuestions
+} from './data.js';
+import { t, pick } from './i18n.js';
 import {
   appState,
   uiState,
@@ -17,6 +23,7 @@ import {
   getLevelInfo,
   getAggregatedStats,
   getUserRank,
+  getMyReferralLink,
   renderProExpiryBanner,
   showToast,
   openModal,
@@ -25,11 +32,20 @@ import {
 } from './state-utils.js';
 
 let searchDebounceTimer = null;
+let dailyQuestions = [];
 let dailyIndex = 0;
 let dailyScore = 0;
+let dailyRemainingSec = 300; // 5 minutes
+
+function formatDailyTimer(sec) {
+  const safe = Math.max(0, sec);
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
 
 /*************************************************************************
- * 1. EYE-CATCHING DECLUTTERED DASHBOARD
+ * 1. EYE-CATCHING TRILINGUAL DASHBOARD + REFERRAL CARD
  *************************************************************************/
 export function renderDashboard() {
   const lvl = getLevelInfo(appState.user.xp);
@@ -37,6 +53,7 @@ export function renderDashboard() {
   const examPapers = getPapersForExam(appState.user.targetExam);
   const quickPaper = examPapers[0];
   const quickPaperId = quickPaper ? quickPaper.id : 'paper_01';
+  const examLabel = getExamLabel(appState.user.targetExam);
 
   const planBadge = appState.user.plan === 'pro'
     ? `<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('pro_active'))}</span>`
@@ -56,9 +73,9 @@ export function renderDashboard() {
             <div class="min-w-0">
               <p class="text-[11px] font-medium text-slate-300">${escapeHtml(t('welcome'))} 👋</p>
               <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">${escapeHtml(appState.user.nickname)}</h1>
-              <button onclick="openEditProfileModal()" class="mt-2 inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-gold-400/40 rounded-full px-3 py-1 text-[11px] font-bold text-gold-300 transition">
-                <span>🎯 ${escapeHtml(appState.user.targetExam)}</span>
-                <span class="opacity-80 text-[10px]">✎</span>
+              <button onclick="openEditProfileModal()" class="mt-2 inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-gold-400/40 rounded-full px-3 py-1 text-[11px] font-bold text-gold-300 transition max-w-full">
+                <span class="truncate">🎯 ${escapeHtml(examLabel)}</span>
+                <span class="opacity-80 text-[10px] shrink-0">✎</span>
               </button>
             </div>
             <div class="text-right flex flex-col items-end gap-1.5 shrink-0">
@@ -91,8 +108,8 @@ export function renderDashboard() {
       <!-- Highlighted Primary CTA: Exam-Specific Quick Start -->
       <button onclick="startExam('${escapeHtml(quickPaperId)}')" class="cta-shimmer action-tile w-full text-left gold-gradient rounded-2xl p-4 shadow-lg flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <span class="inline-block bg-midnight-950/90 text-gold-400 text-[10px] font-extrabold px-2 py-0.5 rounded-md mb-1">
-            ${escapeHtml(t('diag_badge'))} • ${escapeHtml(appState.user.targetExam)}
+          <span class="inline-block bg-midnight-950/90 text-gold-400 text-[10px] font-extrabold px-2 py-0.5 rounded-md mb-1 truncate max-w-full">
+            ${escapeHtml(t('diag_badge'))} • ${escapeHtml(examLabel)}
           </span>
           <div class="text-sm sm:text-base font-extrabold text-midnight-950 leading-snug">${escapeHtml(t('start_diag_title'))}</div>
           <div class="text-[11px] text-midnight-900 font-semibold mt-0.5">${escapeHtml(t('start_diag_sub'))}</div>
@@ -122,6 +139,24 @@ export function renderDashboard() {
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
+          <button onclick="openDailyChallengeModal()" class="action-tile text-left surface-card hover:border-sky-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-sky-100 dark:bg-sky-500/20 border border-sky-300 dark:border-sky-400/30 flex items-center justify-center text-xl shrink-0">⚡</div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <span class="truncate">${escapeHtml(t('daily_card_title'))}</span>
+                  ${appState.user.dailyChallengeDone
+                    ? `<span class="text-[10px] bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-full shrink-0">✓</span>`
+                    : `<span class="text-[10px] bg-amber-100 dark:bg-gold-400/20 text-amber-700 dark:text-gold-300 px-1.5 py-0.5 rounded-full shrink-0">🔥</span>`}
+                </h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  ${appState.user.dailyChallengeDone ? escapeHtml(t('daily_done_badge')) : escapeHtml(t('daily_card_sub'))}
+                </p>
+              </div>
+            </div>
+            <span class="text-slate-400 text-lg shrink-0">›</span>
+          </button>
+
           <button onclick="openMistakeBankModal(1)" class="action-tile text-left surface-card hover:border-red-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-red-100 dark:bg-red-500/15 border border-red-300 dark:border-red-400/30 flex items-center justify-center text-xl shrink-0">🧠</div>
@@ -131,22 +166,6 @@ export function renderDashboard() {
                   <span class="text-[10px] font-extrabold ${appState.mistakeBank.length > 0 ? 'bg-red-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'} px-2 py-0.5 rounded-full shrink-0">${appState.mistakeBank.length}</span>
                 </h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(t('mistake_card_sub'))}</p>
-              </div>
-            </div>
-            <span class="text-slate-400 text-lg shrink-0">›</span>
-          </button>
-
-          <button onclick="openDailyChallengeModal()" class="action-tile text-left surface-card hover:border-sky-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-2xl bg-sky-100 dark:bg-sky-500/20 border border-sky-300 dark:border-sky-400/30 flex items-center justify-center text-xl shrink-0">⚡</div>
-              <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <span class="truncate">${escapeHtml(t('daily_card_title'))}</span>
-                  ${appState.user.dailyChallengeDone
-                    ? `<span class="text-[10px] bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-full shrink-0">✓</span>`
-                    : `<span class="text-[10px] bg-amber-100 dark:bg-gold-400/20 text-amber-700 dark:text-gold-300 px-1.5 py-0.5 rounded-full shrink-0">+50 XP</span>`}
-                </h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(t('daily_card_sub'))}</p>
               </div>
             </div>
             <span class="text-slate-400 text-lg shrink-0">›</span>
@@ -165,13 +184,29 @@ export function renderDashboard() {
         </div>
       </section>
 
+      <!-- Organic Growth Referral Banner (+7 Days Free PRO) -->
+      <button onclick="openReferralModal()"
+        class="action-tile w-full text-left bg-gradient-to-r from-emerald-600/15 via-teal-500/10 to-amber-500/15 dark:from-emerald-950/80 dark:via-midnight-800 dark:to-amber-950/60 border border-emerald-400/50 dark:border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-300 leading-snug">
+            ${escapeHtml(t('ref_card_title'))}
+          </div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+            ${escapeHtml(t('ref_card_sub'))}
+          </p>
+        </div>
+        <span class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl shadow">
+          ${escapeHtml(t('ref_card_cta'))}
+        </span>
+      </button>
+
       ${renderAppFooter()}
     </div>
   `;
 }
 
 /*************************************************************************
- * 2. SEPARATED PROGRESS & DETAILS MODAL (DECLUTTERS HOME PAGE)
+ * 2. SEPARATED PROGRESS & DETAILS MODAL
  *************************************************************************/
 export function openProgressModal() {
   const stats = getAggregatedStats();
@@ -210,16 +245,16 @@ export function openProgressModal() {
 
         <div class="surface-subtle rounded-2xl p-3.5 text-xs space-y-1">
           <div class="font-extrabold text-slate-900 dark:text-white">Level ${lvl.level} • ${lvl.title} (${appState.user.xp} XP)</div>
-          <div class="text-slate-500 dark:text-slate-400">🎯 ${escapeHtml(appState.user.targetExam)} • ${escapeHtml(appState.user.planLabel)}</div>
+          <div class="text-slate-500 dark:text-slate-400">🎯 ${escapeHtml(getExamLabel(appState.user.targetExam))} • ${escapeHtml(appState.user.planLabel)}</div>
         </div>
 
         ${recent.length > 0 ? `
           <div class="space-y-2">
-            <div class="text-xs font-extrabold text-slate-500 dark:text-slate-400">මෑතකදී සම්පූර්ණ කළ පත්‍ර</div>
+            <div class="text-xs font-extrabold text-slate-500 dark:text-slate-400">${escapeHtml(t('recent_papers_title'))}</div>
             ${recent.map(r => `
               <div class="surface-subtle rounded-xl px-3 py-2 flex items-center justify-between text-xs gap-2">
                 <div class="min-w-0">
-                  <div class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(r.title)}</div>
+                  <div class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(pick(r.title))}</div>
                   <div class="text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(r.date)} • ${r.avgSpeed}s/q</div>
                 </div>
                 <span class="font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">${r.pct}%</span>
@@ -228,9 +263,14 @@ export function openProgressModal() {
           </div>
         ` : ''}
 
-        <button onclick="openFaqModal()" class="w-full surface-subtle hover:border-amber-400 text-xs font-bold text-amber-700 dark:text-gold-400 py-2.5 rounded-xl transition">
-          ${escapeHtml(t('faq_modal_btn'))} →
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="openFaqModal()" class="surface-subtle hover:border-amber-400 text-xs font-bold text-amber-700 dark:text-gold-400 py-2.5 rounded-xl transition">
+            ❓ FAQ →
+          </button>
+          <button onclick="openFeedbackModal('suggestion', '')" class="surface-subtle hover:border-emerald-400 text-xs font-bold text-emerald-700 dark:text-emerald-400 py-2.5 rounded-xl transition">
+            ${escapeHtml(t('feedback_btn'))}
+          </button>
+        </div>
       </div>
 
       <button onclick="closeModal()" class="w-full gold-gradient text-midnight-950 font-extrabold text-xs py-2.5 rounded-xl shrink-0">
@@ -241,16 +281,17 @@ export function openProgressModal() {
 }
 
 /*************************************************************************
- * 3. PROFILE & UNIVERSAL EXAM EDIT MODAL (VERIFIED DB PERSISTENCE)
+ * 3. CLEAN PROFILE & TARGET EXAM EDIT MODAL (NO CUSTOM EXAM OPTION)
  *************************************************************************/
 export function openEditProfileModal() {
-  const currentExam = appState.user.targetExam || 'MSO 2026';
-  const isCustomCurrent = !EXAM_OPTIONS.includes(currentExam);
+  const currentExam = EXAM_OPTIONS.includes(appState.user.targetExam)
+    ? appState.user.targetExam
+    : 'MSO 2026';
 
   openModal(`
     <div class="p-5 space-y-3.5">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">ගිණුම් විස්තර & විභාගය</h3>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('edit_profile_title'))}</h3>
         <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-xl">✕</button>
       </div>
       <div>
@@ -259,22 +300,16 @@ export function openEditProfileModal() {
           class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
       </div>
       <div>
-        <label for="edit-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">WhatsApp / දුරකථන අංකය</label>
+        <label for="edit-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('phone_label'))}</label>
         <input id="edit-phone" type="tel" maxlength="15" value="${escapeHtml(appState.user.phone)}" placeholder="07X XXX XXXX"
           class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
       </div>
       <div>
         <label for="edit-exam" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('exam_label'))}</label>
-        <select id="edit-exam" onchange="handleProfileExamSelectChange(this.value)"
+        <select id="edit-exam"
           class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none">
-          ${isCustomCurrent ? `<option value="${escapeHtml(currentExam)}" selected>${escapeHtml(currentExam)}</option>` : ''}
-          ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}" ${currentExam === ex ? 'selected' : ''}>${escapeHtml(ex)}</option>`).join('')}
-          <option value="__CUSTOM__">${escapeHtml(t('custom_exam_opt'))}</option>
+          ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}" ${currentExam === ex ? 'selected' : ''}>${escapeHtml(getExamLabel(ex))}</option>`).join('')}
         </select>
-      </div>
-      <div id="edit-custom-exam-wrap" class="hidden">
-        <input id="edit-custom-exam" type="text" maxlength="48" placeholder="උදා: ග්‍රාම නිලධාරී 2026 / Customs"
-          class="w-full bg-slate-50 dark:bg-midnight-950 border border-amber-400 dark:border-gold-400/60 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
       </div>
       <button id="save-profile-btn" onclick="saveProfileEdits()" class="w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow disabled:opacity-50">
         ${escapeHtml(t('save'))}
@@ -283,37 +318,12 @@ export function openEditProfileModal() {
   `);
 }
 
-export function handleProfileExamSelectChange(val) {
-  const wrap = document.getElementById('edit-custom-exam-wrap');
-  const input = document.getElementById('edit-custom-exam');
-  if (!wrap || !input) return;
-
-  if (val === '__CUSTOM__') {
-    wrap.classList.remove('hidden');
-    input.focus();
-  } else {
-    wrap.classList.add('hidden');
-    input.value = '';
-  }
-}
-
 export async function saveProfileEdits() {
   const btn = document.getElementById('save-profile-btn');
   const nick = ((document.getElementById('edit-nick')?.value || '').trim() || appState.user.nickname).slice(0, 32);
   const phone = (document.getElementById('edit-phone')?.value || '').replace(/[^0-9+\s-]/g, '').trim().slice(0, 15);
   const examSelect = document.getElementById('edit-exam')?.value;
-
-  let exam = appState.user.targetExam;
-  if (examSelect === '__CUSTOM__') {
-    const custom = (document.getElementById('edit-custom-exam')?.value || '').trim().slice(0, 48);
-    if (!custom) {
-      showToast('කරුණාකර ඔබගේ විභාගයේ නම ඇතුළත් කරන්න.', 'error');
-      return;
-    }
-    exam = custom;
-  } else if (examSelect) {
-    exam = examSelect.trim().slice(0, 48);
-  }
+  const exam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
 
   if (btn) {
     btn.disabled = true;
@@ -339,32 +349,79 @@ export async function saveProfileEdits() {
   appState.user.targetExam = res.data?.target_exam || exam;
 
   closeModal();
-  showToast('ඔබගේ ගිණුම් විස්තර ස්ථිරවම සුරැකුණා! ✓', 'success');
+  showToast(t('profile_saved'), 'success');
   appHooks.renderApp();
 }
 
 /*************************************************************************
- * 4. DAILY CHALLENGE & SMART MISTAKE BANK
+ * 4. DAILY 5-MINUTE CHALLENGE (5 TRILINGUAL QUESTIONS + REAL STREAK RPC)
  *************************************************************************/
 export function openDailyChallengeModal() {
+  if (uiState.dailyTimerInterval) {
+    clearInterval(uiState.dailyTimerInterval);
+    uiState.dailyTimerInterval = null;
+  }
+
+  dailyQuestions = getDailyChallengeQuestions();
   dailyIndex = 0;
   dailyScore = 0;
+  dailyRemainingSec = 300; // 5 minutes
+
   renderDailyStep();
+
+  uiState.dailyTimerInterval = setInterval(() => {
+    dailyRemainingSec--;
+    const timerEl = document.getElementById('daily-timer-display');
+    if (timerEl) {
+      timerEl.textContent = formatDailyTimer(dailyRemainingSec);
+      if (dailyRemainingSec <= 60) {
+        timerEl.classList.add('text-red-500', 'animate-pulse');
+      }
+    }
+
+    if (dailyRemainingSec <= 0) {
+      clearInterval(uiState.dailyTimerInterval);
+      uiState.dailyTimerInterval = null;
+      showToast(t('daily_time_up'), 'info', 2500);
+      finishDailyChallenge();
+    }
+  }, 1000);
 }
 
 function renderDailyStep() {
-  const q = DAILY_SPRINT_QUESTIONS[dailyIndex];
+  const q = dailyQuestions[dailyIndex];
+  if (!q) return;
+
+  const pct = Math.round(((dailyIndex + 1) / dailyQuestions.length) * 100);
+
   openModal(`
-    <div class="p-5">
-      <div class="flex items-center justify-between mb-3">
-        <span class="text-xs font-extrabold text-amber-700 dark:text-gold-400">⚡ ${escapeHtml(t('daily_card_title'))} (${dailyIndex + 1}/${DAILY_SPRINT_QUESTIONS.length})</span>
-        <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white">✕</button>
+    <div class="p-5 space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-amber-700 dark:text-gold-400">
+          ${escapeHtml(t('daily_modal_title'))} (${dailyIndex + 1}/${dailyQuestions.length})
+        </span>
+        <div class="flex items-center gap-2">
+          <span id="daily-timer-display" class="text-xs font-mono font-extrabold px-2.5 py-1 rounded-lg surface-subtle ${dailyRemainingSec <= 60 ? 'text-red-500 animate-pulse' : 'text-slate-900 dark:text-white'}">
+            ⏱️ ${formatDailyTimer(dailyRemainingSec)}
+          </span>
+          <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg">✕</button>
+        </div>
       </div>
-      <p class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-4">${escapeHtml(q.q)}</p>
+
+      <div class="w-full h-1.5 bg-slate-200 dark:bg-midnight-950 rounded-full overflow-hidden">
+        <div class="h-full gold-gradient transition-all duration-300" style="width: ${pct}%"></div>
+      </div>
+
+      <div class="text-[10px] font-extrabold text-amber-800 dark:text-gold-400 bg-amber-100 dark:bg-gold-400/15 px-2.5 py-0.5 rounded-full inline-block">
+        ${escapeHtml(pick(q.topic))}
+      </div>
+
+      <p class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed">${escapeHtml(pick(q.q))}</p>
+
       <div class="space-y-2.5">
         ${q.options.map((opt, idx) => `
           <button onclick="answerDaily(${idx})" class="w-full text-left surface-subtle hover:border-amber-500 dark:hover:border-gold-400 rounded-xl px-4 py-3 text-sm text-slate-800 dark:text-slate-100 transition">
-            <span class="font-extrabold text-amber-700 dark:text-gold-400 mr-2">${['A', 'B', 'C', 'D'][idx]}.</span> ${escapeHtml(opt)}
+            <span class="font-extrabold text-amber-700 dark:text-gold-400 mr-2">${['A', 'B', 'C', 'D'][idx]}.</span> ${escapeHtml(pick(opt))}
           </button>
         `).join('')}
       </div>
@@ -372,47 +429,97 @@ function renderDailyStep() {
   `);
 }
 
-export async function answerDaily(selectedIdx) {
-  const q = DAILY_SPRINT_QUESTIONS[dailyIndex];
+export function answerDaily(selectedIdx) {
+  const q = dailyQuestions[dailyIndex];
   if (!q) return;
 
   if (selectedIdx === q.correct) dailyScore++;
   else addMistake(q);
 
   dailyIndex++;
-  if (dailyIndex < DAILY_SPRINT_QUESTIONS.length) {
+  if (dailyIndex < dailyQuestions.length) {
     renderDailyStep();
-    return;
+  } else {
+    finishDailyChallenge();
+  }
+}
+
+async function finishDailyChallenge() {
+  if (uiState.dailyTimerInterval) {
+    clearInterval(uiState.dailyTimerInterval);
+    uiState.dailyTimerInterval = null;
   }
 
-  const bonusXp = appState.user.dailyChallengeDone ? 15 : 50;
-  const nextXp = appState.user.xp + bonusXp;
-  const res = await syncProfileSafeUpdate({ xp_points: nextXp });
+  let xpEarned = 0;
+  let newStreak = appState.user.streak || 1;
+  let alreadyDone = appState.user.dailyChallengeDone;
 
-  if (res.ok) {
-    appState.user.xp = nextXp;
-    appState.user.dailyChallengeDone = true;
-    if (appState.user.id) {
-      try {
-        localStorage.setItem(`iq_daily_${appState.user.id}_${new Date().toDateString()}`, '1');
-      } catch (e) {}
+  try {
+    const { data, error } = await sb.rpc('complete_daily_challenge', {
+      p_score: dailyScore,
+      p_total: dailyQuestions.length
+    });
+    if (error) throw error;
+
+    if (data?.ok) {
+      xpEarned = Number(data.xp_earned) || 0;
+      newStreak = Number(data.streak) || 1;
+      alreadyDone = Boolean(data.already_done);
+      appState.user.xp = Number(data.total_xp) || (appState.user.xp + xpEarned);
+      appState.user.streak = newStreak;
+      appState.user.dailyChallengeDone = true;
+      appHooks.updateHeaderUI();
     }
-    appHooks.updateHeaderUI();
+  } catch (err) {
+    console.error('Daily challenge RPC error:', err);
+    const fallbackXp = appState.user.dailyChallengeDone ? 15 : 50 + dailyScore * 10;
+    const res = await syncProfileSafeUpdate({ xp_points: appState.user.xp + fallbackXp });
+    if (res.ok) {
+      xpEarned = fallbackXp;
+      appState.user.xp += fallbackXp;
+      appState.user.dailyChallengeDone = true;
+      appHooks.updateHeaderUI();
+    }
   }
+
+  const shareText = `⚡ ${t('daily_complete_title')} ${dailyScore}/${dailyQuestions.length} • 🔥 ${newStreak} ${t('streak_days')}! ${t('ref_wa_text', { link: getMyReferralLink() })}`;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   openModal(`
-    <div class="p-6 text-center">
-      <div class="text-4xl mb-2">🎉</div>
-      <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('daily_card_title'))} ✓</h3>
-      <p class="text-sm text-slate-600 dark:text-slate-300 mt-1">${dailyScore} / ${DAILY_SPRINT_QUESTIONS.length}</p>
-      <div class="inline-block bg-amber-100 dark:bg-gold-400/20 border border-amber-400 text-amber-800 dark:text-gold-300 font-extrabold text-sm px-4 py-1.5 rounded-full mt-3">
-        ${res.ok ? `+${bonusXp} XP!` : 'XP Save Error'}
+    <div class="p-6 text-center space-y-3">
+      <div class="text-4xl">🔥</div>
+      <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('daily_complete_title'))}</h3>
+      <p class="text-sm text-slate-600 dark:text-slate-300">
+        ${escapeHtml(t('daily_score_msg', { score: dailyScore, total: dailyQuestions.length }))}
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <span class="bg-orange-100 dark:bg-orange-500/20 border border-orange-400 text-orange-800 dark:text-orange-300 font-extrabold text-xs px-3.5 py-1.5 rounded-full">
+          ${escapeHtml(t('daily_streak_msg', { streak: newStreak }))}
+        </span>
+        <span class="bg-amber-100 dark:bg-gold-400/20 border border-amber-400 text-amber-800 dark:text-gold-300 font-extrabold text-xs px-3.5 py-1.5 rounded-full">
+          ⚡ +${xpEarned} XP
+        </span>
       </div>
-      <button onclick="closeModal(); renderApp();" class="w-full mt-5 gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl">${escapeHtml(t('nav_home'))}</button>
+
+      ${alreadyDone ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('daily_already_done_note'))}</p>` : ''}
+
+      <div class="space-y-2 pt-2">
+        <a href="${waUrl}" target="_blank" rel="noopener noreferrer"
+          class="block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-3 rounded-xl shadow transition">
+          ${escapeHtml(t('share_daily_wa'))}
+        </a>
+        <button onclick="closeModal(); renderApp();" class="w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl">
+          ${escapeHtml(t('nav_home'))}
+        </button>
+      </div>
     </div>
   `);
 }
 
+/*************************************************************************
+ * 5. TRILINGUAL SMART MISTAKE BANK
+ *************************************************************************/
 export function openMistakeBankModal(page = 1) {
   uiState.mistakePage = page;
   const total = appState.mistakeBank.length;
@@ -421,8 +528,8 @@ export function openMistakeBankModal(page = 1) {
     openModal(`
       <div class="p-6 text-center">
         <div class="text-4xl mb-2">🌟</div>
-        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">වැරදුණු ප්‍රශ්න කිසිවක් නැත!</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">ඔබ Model Papers හෝ Practice කරන විට වැරදෙන ප්‍රශ්න ස්වයංක්‍රීයව මෙහි සුරැකේ.</p>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('mistake_empty_title'))}</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">${escapeHtml(t('mistake_empty_sub'))}</p>
         <button onclick="closeModal()" class="mt-5 w-full surface-subtle text-slate-800 dark:text-white text-sm font-bold py-2.5 rounded-xl">${escapeHtml(t('close'))}</button>
       </div>
     `);
@@ -439,7 +546,7 @@ export function openMistakeBankModal(page = 1) {
       <div class="flex items-center justify-between mb-3 shrink-0">
         <div>
           <h3 class="text-base font-extrabold text-slate-900 dark:text-white">🧠 ${escapeHtml(t('mistake_card_title'))} (${total})</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">නිවැරදි පිළිතුර තෝරා ප්‍රශ්නය ඉවත් කරන්න (+10 XP)</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('mistake_sub'))}</p>
         </div>
         <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg">✕</button>
       </div>
@@ -449,18 +556,23 @@ export function openMistakeBankModal(page = 1) {
           const globalIdx = start + localIdx;
           return `
             <div class="surface-subtle rounded-2xl p-3.5">
-              <span class="text-[10px] font-bold text-amber-800 dark:text-gold-400 bg-amber-100 dark:bg-gold-400/15 px-2 py-0.5 rounded">${escapeHtml(q.topic)}</span>
-              <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-2 mb-2.5 leading-relaxed">${escapeHtml(q.q)}</p>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold text-amber-800 dark:text-gold-400 bg-amber-100 dark:bg-gold-400/15 px-2 py-0.5 rounded">${escapeHtml(pick(q.topic))}</span>
+                <button onclick="reportQuestionIssue('${escapeHtml(q.id)}')" class="text-[10px] font-semibold text-slate-400 hover:text-red-500 transition">
+                  ${escapeHtml(t('report_q_btn'))}
+                </button>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-2 mb-2.5 leading-relaxed">${escapeHtml(pick(q.q))}</p>
               <div class="grid grid-cols-2 gap-2">
                 ${q.options.map((opt, oIdx) => `
                   <button onclick="retryMistake(${globalIdx}, ${oIdx})" class="text-left bg-white dark:bg-midnight-950 hover:border-amber-500 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-800 dark:text-slate-200 transition">
-                    <span class="font-bold text-amber-700 dark:text-gold-400">${['A', 'B', 'C', 'D'][oIdx]}.</span> ${escapeHtml(opt)}
+                    <span class="font-bold text-amber-700 dark:text-gold-400">${['A', 'B', 'C', 'D'][oIdx]}.</span> ${escapeHtml(pick(opt))}
                   </button>
                 `).join('')}
               </div>
               <details class="mt-2.5">
                 <summary class="text-[11px] text-sky-700 dark:text-sky-400 cursor-pointer font-bold">${escapeHtml(t('shortcut_label'))}</summary>
-                <p class="text-[11px] text-slate-700 dark:text-slate-300 mt-1.5 bg-slate-100 dark:bg-midnight-950/70 p-2 rounded-lg">${escapeHtml(q.explanation)}</p>
+                <p class="text-[11px] text-slate-700 dark:text-slate-300 mt-1.5 bg-slate-100 dark:bg-midnight-950/70 p-2 rounded-lg">${escapeHtml(pick(q.explanation))}</p>
               </details>
             </div>
           `;
@@ -494,16 +606,16 @@ export async function retryMistake(globalIdx, chosenIdx) {
       appState.user.xp = nextXp;
     }
 
-    showToast('නිවැරදියි! (+10 XP)', 'success');
+    showToast(t('mistake_cleared'), 'success');
     openMistakeBankModal(uiState.mistakePage);
     appHooks.renderApp();
   } else {
-    showToast('තවමත් වැරදියි! කෙටි ක්‍රමය කියවා නැවත උත්සාහ කරන්න.', 'error');
+    showToast(t('mistake_still_wrong'), 'error');
   }
 }
 
 /*************************************************************************
- * 5. IQ THEORY & PRACTICE ARENA (WITH PRACTICE REFRESH BUTTON)
+ * 6. FULL TRILINGUAL IQ THEORY & PRACTICE ARENA
  *************************************************************************/
 export function renderTheoryArena() {
   return `
@@ -542,34 +654,47 @@ export function handleTopicSearchInput(val) {
 function renderFilteredTopicCards() {
   const isPro = appState.user.plan === 'pro';
   const q = uiState.topicSearchQuery.trim().toLowerCase();
-  const filtered = IQ_TOPICS.filter(item =>
-    !q || item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q)
-  );
+
+  const filtered = IQ_TOPICS.filter(item => {
+    if (!q) return true;
+    const haystack = [
+      pick(item.title),
+      pick(item.subtitle),
+      item.title?.si || '',
+      item.title?.en || '',
+      item.title?.ta || '',
+      item.keywords || ''
+    ].join(' ').toLowerCase();
+    return haystack.includes(q);
+  });
 
   if (filtered.length === 0) {
     return `
       <div class="sm:col-span-2 surface-subtle rounded-2xl p-6 text-center">
         <div class="text-2xl mb-1">🔎</div>
-        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">"${escapeHtml(uiState.topicSearchQuery)}" — 0 results</p>
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">${escapeHtml(t('no_results'))}</p>
       </div>
     `;
   }
 
   return filtered.map(topic => {
-    // PRO users see ALL lessons unlocked as FREE
     const locked = topic.isPro && !isPro;
-    const safeTitleArg = topic.title.replace(/'/g, "\\'");
+    const locTitle = pick(topic.title);
+    const locSub = pick(topic.subtitle);
+    const locUpdated = pick(topic.updated);
+    const safeTitleArg = escapeHtml(locTitle).replace(/'/g, "\\'");
+
     return `
       <button onclick="${locked ? `promptProUpgrade('${safeTitleArg}')` : `openTopic('${topic.id}')`}"
         class="action-tile text-left surface-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${locked ? 'opacity-85 hover:border-amber-400' : 'hover:border-amber-500 dark:hover:border-gold-400'}">
         <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 min-w-0">
             <div class="w-11 h-11 rounded-2xl ${locked ? 'bg-slate-200 dark:bg-slate-800' : 'bg-amber-100 dark:bg-gold-400/15'} flex items-center justify-center text-2xl shrink-0">
               ${locked ? '🔒' : topic.icon}
             </div>
-            <div>
-              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">${topic.title}</h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">${topic.subtitle}</p>
+            <div class="min-w-0">
+              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(locTitle)}</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(locSub)}</p>
             </div>
           </div>
           ${locked
@@ -578,7 +703,7 @@ function renderFilteredTopicCards() {
           }
         </div>
         <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-700/60">
-          <span>📅 ${topic.updated}</span>
+          <span>📅 ${escapeHtml(locUpdated)}</span>
           <span class="font-bold text-amber-700 dark:text-gold-400">${escapeHtml(t('questions_label'))} ${topic.practice.length} →</span>
         </div>
       </button>
@@ -621,19 +746,22 @@ export function renderTopicDetail() {
   if (!topic) return renderTheoryArena();
 
   const answeredInTopic = topic.practice.filter(q => uiState.practiceAnswers[q.id] !== undefined).length;
+  const locTitle = pick(topic.title);
+  const locSub = pick(topic.subtitle);
+  const locUpdated = pick(topic.updated);
 
   return `
     <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
           <button onclick="closeTopicDetail()" aria-label="Back"
-            class="w-9 h-9 rounded-xl surface-subtle flex items-center justify-center text-slate-800 dark:text-white font-bold no-print">←</button>
-          <div>
-            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white">${topic.icon} ${topic.title}</h1>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">${topic.subtitle} • ${topic.updated}</p>
+            class="w-9 h-9 rounded-xl surface-subtle flex items-center justify-center text-slate-800 dark:text-white font-bold no-print shrink-0">←</button>
+          <div class="min-w-0">
+            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white truncate">${topic.icon} ${escapeHtml(locTitle)}</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(locSub)} • ${escapeHtml(locUpdated)}</p>
           </div>
         </div>
-        <button onclick="window.print()" class="no-print surface-subtle hover:border-amber-400 text-xs font-bold text-slate-700 dark:text-gold-400 px-3 py-2 rounded-xl flex items-center gap-1.5">
+        <button onclick="window.print()" class="no-print surface-subtle hover:border-amber-400 text-xs font-bold text-slate-700 dark:text-gold-400 px-3 py-2 rounded-xl flex items-center gap-1.5 shrink-0">
           <span>🖨️</span><span class="hidden sm:inline">${escapeHtml(t('print_btn'))}</span>
         </button>
       </div>
@@ -651,15 +779,15 @@ export function renderTopicDetail() {
         <div class="space-y-3">
           ${topic.theory.map(item => `
             <article class="surface-card rounded-2xl p-4">
-              <h2 class="text-sm font-extrabold text-amber-700 dark:text-gold-400 mb-1.5">${item.title}</h2>
-              <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${item.desc}</p>
+              <h2 class="text-sm font-extrabold text-amber-700 dark:text-gold-400 mb-1.5">${escapeHtml(pick(item.title))}</h2>
+              <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(pick(item.desc))}</p>
             </article>
           `).join('')}
 
           <div class="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-4">
             <h2 class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 mb-1">${escapeHtml(t('worked_example'))}</h2>
-            <p class="text-sm font-bold text-slate-900 dark:text-white mb-1">${topic.workedExample.q}</p>
-            <p class="text-xs text-emerald-900 dark:text-emerald-100 leading-relaxed">${topic.workedExample.steps}</p>
+            <p class="text-sm font-bold text-slate-900 dark:text-white mb-1">${escapeHtml(pick(topic.workedExample.q))}</p>
+            <p class="text-xs text-emerald-900 dark:text-emerald-100 leading-relaxed">${escapeHtml(pick(topic.workedExample.steps))}</p>
           </div>
 
           <button onclick="setTopicSubTab('practice')" class="no-print w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 transition">
@@ -684,8 +812,13 @@ export function renderTopicDetail() {
             const answered = chosen !== undefined;
             return `
               <article class="surface-card rounded-2xl p-4">
-                <div class="text-[11px] font-extrabold text-amber-700 dark:text-gold-400 mb-1">#${idx + 1}</div>
-                <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-3">${q.q}</h2>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-[11px] font-extrabold text-amber-700 dark:text-gold-400">#${idx + 1}</span>
+                  <button onclick="reportQuestionIssue('${escapeHtml(q.id)}')" class="no-print text-[10px] font-semibold text-slate-400 hover:text-red-500 transition">
+                    ${escapeHtml(t('report_q_btn'))}
+                  </button>
+                </div>
+                <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-3">${escapeHtml(pick(q.q))}</h2>
                 <div class="space-y-2">
                   ${q.options.map((opt, oIdx) => {
                     let cls = 'bg-slate-50 dark:bg-midnight-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-500';
@@ -697,7 +830,7 @@ export function renderTopicDetail() {
                     return `
                       <button ${answered ? 'disabled' : ''} onclick="handlePracticeAnswer('${q.id}', ${oIdx})"
                         class="w-full text-left border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm transition flex items-center justify-between ${cls}">
-                        <span><strong class="mr-2">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${opt}</span>
+                        <span><strong class="mr-2">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${escapeHtml(pick(opt))}</span>
                         ${answered && oIdx === q.correct ? '<span>✅</span>' : (answered && oIdx === chosen ? '<span>❌</span>' : '')}
                       </button>
                     `;
@@ -705,7 +838,7 @@ export function renderTopicDetail() {
                 </div>
                 ${answered ? `
                   <div class="mt-3 p-3 rounded-xl bg-sky-50 dark:bg-midnight-950/80 border border-sky-300 dark:border-sky-500/30 text-xs text-slate-800 dark:text-sky-100 leading-relaxed">
-                    <strong class="text-amber-700 dark:text-gold-400">${escapeHtml(t('shortcut_label'))}</strong> ${q.explanation}
+                    <strong class="text-amber-700 dark:text-gold-400">${escapeHtml(t('shortcut_label'))}</strong> ${escapeHtml(pick(q.explanation))}
                   </div>
                 ` : ''}
               </article>
@@ -736,27 +869,34 @@ export async function handlePracticeAnswer(qId, selectedIdx) {
     const res = await syncProfileSafeUpdate({ xp_points: nextXp });
     if (res.ok) {
       appState.user.xp = nextXp;
-      showToast('නිවැරදියි! +15 XP 🎉', 'success', 2000);
+      showToast(t('correct_xp_toast'), 'success', 2000);
     }
   } else {
     addMistake(q);
-    showToast('වැරදියි — Mistake Bank එකට සුරැකුණා.', 'error', 2400);
+    showToast(t('wrong_mistake_toast'), 'error', 2400);
   }
   appHooks.renderApp();
 }
 
 export function promptProUpgrade(itemName) {
   openModal(`
-    <div class="p-6 text-center">
-      <div class="text-4xl mb-2">👑</div>
+    <div class="p-6 text-center space-y-3">
+      <div class="text-4xl">👑</div>
       <h3 class="text-base font-extrabold text-slate-900 dark:text-white">"${escapeHtml(itemName)}" — PRO</h3>
-      <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-        සියලුම IQ පාඩම් සහ Timed Model Papers විවෘත කිරීමට මාසික <strong>රු. 900/-</strong> හෝ 3-මාසික <strong>රු. 2,200/-</strong> සැලසුම ලබාගන්න.
+      <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        ${escapeHtml(t('pro_upgrade_prompt_desc'))}
       </p>
-      <div class="flex gap-2.5 mt-5">
-        <button onclick="closeModal()" class="flex-1 surface-subtle text-slate-700 dark:text-slate-300 text-xs font-bold py-3 rounded-xl">${escapeHtml(t('cancel'))}</button>
-        <button onclick="closeModal(); navigateTo('pro');" class="flex-1 gold-gradient text-midnight-950 text-xs font-extrabold py-3 rounded-xl">${escapeHtml(t('nav_pro'))} →</button>
+      <div class="flex gap-2.5 pt-2">
+        <button onclick="closeModal(); openReferralModal();" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold py-3 rounded-xl shadow">
+          🎁 +7d Free
+        </button>
+        <button onclick="closeModal(); navigateTo('pro');" class="flex-1 gold-gradient text-midnight-950 text-xs font-extrabold py-3 rounded-xl shadow">
+          ${escapeHtml(t('nav_pro'))} →
+        </button>
       </div>
+      <button onclick="closeModal()" class="w-full surface-subtle text-slate-600 dark:text-slate-300 text-xs font-bold py-2.5 rounded-xl">
+        ${escapeHtml(t('cancel'))}
+      </button>
     </div>
   `);
 }

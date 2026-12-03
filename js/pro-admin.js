@@ -1,6 +1,6 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — PRO Subscriptions, Expiry Reminder, Bank Slip Upload,
- *                     Live Admin Control Panel & Bulk CSV Upload
+ * IQ Guru (IQ ගුරු) — Trilingual PRO Plans, Bank Slip Upload,
+ *                     Live Admin Panel (Slips + Feedbacks Inbox + CSV)
  * File: js/pro-admin.js
  *************************************************************************/
 
@@ -29,7 +29,7 @@ import {
 } from './state-utils.js';
 
 /*************************************************************************
- * 1. PRO SUBSCRIPTION SELECTION & VIEW
+ * 1. TRILINGUAL PRO SUBSCRIPTION VIEW
  *************************************************************************/
 export function setSelectedPlanType(planType) {
   uiState.selectedPlanType = planType === 'monthly' ? 'monthly' : '3month';
@@ -45,9 +45,9 @@ export function renderProUpgrade() {
   const isPro = appState.user.plan === 'pro';
   const isPending = appState.user.plan === 'pending';
   const is3Month = uiState.selectedPlanType === '3month';
-  const priceStr = is3Month ? 'රු. 2,200/-' : 'රු. 900/-';
+  const priceStr = is3Month ? 'Rs. 2,200/-' : 'Rs. 900/-';
   const expiryLabel = appState.user.planExpiresAt
-    ? ` • වලංගු දිනය: ${new Date(appState.user.planExpiresAt).toLocaleDateString('si-LK')}`
+    ? ` • ${t('valid_until')}: ${new Date(appState.user.planExpiresAt).toLocaleDateString('en-LK')}`
     : '';
 
   return `
@@ -76,19 +76,29 @@ export function renderProUpgrade() {
         <div class="bg-amber-50 dark:bg-amber-950/70 border border-amber-400 rounded-2xl p-4 text-center">
           <div class="text-3xl mb-1">⏳</div>
           <div class="text-sm font-extrabold text-amber-800 dark:text-amber-300">${escapeHtml(t('slip_pending_msg'))}</div>
-          <p class="text-xs text-amber-700 dark:text-amber-100 mt-1">Admin මගින් පරීක්ෂා කළ සැණින් PRO සක්‍රිය වේ (විනාඩි 15 – පැය 1). WhatsApp: 070 252 9347.</p>
+          <p class="text-xs text-amber-700 dark:text-amber-100 mt-1">${escapeHtml(t('slip_pending_desc'))}</p>
         </div>
       ` : ''}
+
+      <!-- Free Referral Alternative -->
+      <button onclick="openReferralModal()"
+        class="action-tile w-full text-left bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">${escapeHtml(t('ref_card_title'))}</div>
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-200/80 mt-0.5 truncate">${escapeHtml(t('ref_card_sub'))}</div>
+        </div>
+        <span class="shrink-0 bg-emerald-600 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl">${escapeHtml(t('ref_card_cta'))}</span>
+      </button>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button onclick="setSelectedPlanType('monthly')"
           class="action-tile text-left rounded-2xl p-4 border transition ${!is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
           <div class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400">${escapeHtml(t('monthly_pass'))}</div>
-          <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">රු. 900<span class="text-sm font-bold text-slate-500">/-</span></div>
+          <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">Rs. 900<span class="text-sm font-bold text-slate-500">/-</span></div>
           <ul class="text-xs text-slate-600 dark:text-slate-300 mt-3 space-y-1.5">
-            <li>✓ සියලුම IQ පාඩම් (FREE Unlock)</li>
-            <li>✓ සියලුම විභාග Model Papers (FREE Unlock)</li>
-            <li>✓ Smart Mistake Bank & Analytics</li>
+            <li>${escapeHtml(t('pro_feat_1'))}</li>
+            <li>${escapeHtml(t('pro_feat_2'))}</li>
+            <li>${escapeHtml(t('pro_feat_3'))}</li>
           </ul>
         </button>
 
@@ -96,12 +106,12 @@ export function renderProUpgrade() {
           class="action-tile text-left rounded-2xl p-4 border relative transition ${is3Month ? 'surface-card border-amber-500 dark:border-gold-400 gold-glow' : 'surface-subtle'}">
           <span class="absolute -top-2.5 right-3 gold-gradient text-midnight-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow">${escapeHtml(t('best_value'))}</span>
           <div class="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400">${escapeHtml(t('three_month_pass'))}</div>
-          <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">රු. 2,200<span class="text-sm font-bold text-slate-500">/-</span></div>
-          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">මසකට රු. 733/- පමණයි • රු. 500/- ඉතිරියක්!</div>
+          <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">Rs. 2,200<span class="text-sm font-bold text-slate-500">/-</span></div>
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold mt-0.5">${escapeHtml(t('save_500_note'))}</div>
           <ul class="text-xs text-slate-600 dark:text-slate-300 mt-2.5 space-y-1.5">
-            <li>✓ සියලුම පාඩම් හා Model Papers</li>
-            <li>✓ ඕනෑම තරග විභාගයක් සඳහා ප්‍රවේශය</li>
-            <li>✓ Print-Ready Study Summaries</li>
+            <li>${escapeHtml(t('pro_feat_1'))}</li>
+            <li>${escapeHtml(t('pro_feat_2'))}</li>
+            <li>${escapeHtml(t('pro_feat_4'))}</li>
           </ul>
         </button>
       </div>
@@ -117,20 +127,20 @@ export function renderProUpgrade() {
 
       ${uiState.selectedPayMethod === 'payhere' ? `
         <div class="surface-card rounded-2xl p-5 text-center space-y-3">
-          <div class="text-xs text-slate-600 dark:text-slate-300">PayHere කාඩ්පත් ගෙවීම් ඉක්මනින්ම එක් වේ. දැනට ක්ෂණික සක්‍රිය කිරීම සඳහා Bank Transfer හෝ WhatsApp හරහා සම්බන්ධ වන්න.</div>
+          <div class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(t('payhere_note'))}</div>
           <div class="text-xl font-extrabold text-amber-700 dark:text-gold-400">
-            ${is3Month ? 'රු. 2,200.00 (දින 90)' : 'රු. 900.00 (දින 30)'}
+            ${is3Month ? 'Rs. 2,200.00 (90 Days)' : 'Rs. 900.00 (30 Days)'}
           </div>
           <a href="https://wa.me/94702529347?text=IQ%20Guru%20PRO%20Pass%20(${is3Month ? 'Rs.2200' : 'Rs.900'})%20-%20Email:%20${encodeURIComponent(appState.user.email)}"
             target="_blank" rel="noopener noreferrer"
             class="block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm py-3 rounded-xl shadow-lg transition">
-            WhatsApp හරහා ක්ෂණිකව සක්‍රිය කරගන්න 💬
+            ${escapeHtml(t('wa_instant_btn'))}
           </a>
         </div>
       ` : `
         <div class="surface-card rounded-2xl p-4 space-y-3.5">
           <div class="text-xs font-extrabold text-amber-700 dark:text-gold-400">
-            පහත ගිණුමකට ${priceStr} තැන්පත් කරන්න (නම: I.A. Kandamby):
+            ${escapeHtml(t('deposit_instruction', { price: priceStr }))}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -141,7 +151,7 @@ export function renderProUpgrade() {
                   <div class="text-xs font-mono font-bold text-amber-700 dark:text-gold-400">${escapeHtml(b.acc)}</div>
                 </div>
                 <button onclick="copyText('${b.acc}', '${b.bank.replace(/'/g, "\\'")}')" class="bg-white dark:bg-midnight-800 hover:border-amber-500 border border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 px-2.5 py-1.5 rounded-lg shrink-0 transition">
-                  Copy
+                  ${escapeHtml(t('copy'))}
                 </button>
               </div>
             `).join('')}
@@ -152,12 +162,12 @@ export function renderProUpgrade() {
               <strong>WhatsApp:</strong> <span class="font-mono font-bold">070 252 9347</span>
             </div>
             <button onclick="copyText('0702529347', 'WhatsApp')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
-              Copy
+              ${escapeHtml(t('copy'))}
             </button>
           </div>
 
           <div>
-            <label for="slip-file-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">රිසිට්පතේ ඡායාරූපය (JPG / PNG / WEBP — Max 5MB)</label>
+            <label for="slip-file-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">${escapeHtml(t('slip_file_label'))}</label>
             <input id="slip-file-input" type="file" accept="image/jpeg,image/png,image/webp" onchange="handleSlipFileChange(event)"
               class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 dark:file:bg-midnight-700 file:text-amber-800 dark:file:text-gold-400 bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl p-1.5" />
             ${uiState.uploadedSlipPreviewUrl ? `
@@ -169,12 +179,11 @@ export function renderProUpgrade() {
 
           <button ${uiState.isSubmittingSlip ? 'disabled' : ''} onclick="submitLiveBankSlip()"
             class="cta-shimmer w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow-md hover:brightness-105 active:scale-[0.98] transition disabled:opacity-50">
-            ${uiState.isSubmittingSlip ? '...' : `${escapeHtml(t('submit_slip_btn'))} (${priceStr})`}
+            ${uiState.isSubmittingSlip ? escapeHtml(t('submitting')) : `${escapeHtml(t('submit_slip_btn'))} (${priceStr})`}
           </button>
         </div>
       `}
 
-      <!-- Separated FAQ Trigger (Keeps Page Clean) -->
       <div class="text-center pt-1">
         <button onclick="openFaqModal()"
           class="inline-flex items-center gap-2 surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 rounded-full px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
@@ -196,14 +205,14 @@ export async function handleSlipFileChange(event) {
   if (!file) return;
 
   if (file.size > 5 * 1024 * 1024) {
-    showToast('ඡායාරූපය 5MB ට වඩා අඩු විය යුතුය.', 'error');
+    showToast(t('slip_size_err'), 'error');
     event.target.value = '';
     return;
   }
 
   const isRealImage = await validateImageMagicBytes(file);
   if (!isRealImage) {
-    showToast('🛡️ වලංගු JPG, PNG හෝ WEBP ඡායාරූපයක් පමණක් තෝරන්න.', 'error', 4000);
+    showToast(t('slip_type_err'), 'error', 4000);
     event.target.value = '';
     return;
   }
@@ -218,7 +227,7 @@ export async function handleSlipFileChange(event) {
 
 export async function submitLiveBankSlip() {
   if (!uiState.selectedSlipFile) {
-    showToast('කරුණාකර පළමුව ඔබගේ බැංකු රිසිට්පතේ ඡායාරූපය තෝරන්න.', 'error');
+    showToast(t('slip_select_err'), 'error');
     return;
   }
   if (!appState.user.id || uiState.isSubmittingSlip) return;
@@ -261,10 +270,10 @@ export async function submitLiveBankSlip() {
       URL.revokeObjectURL(uiState.uploadedSlipPreviewUrl);
       uiState.uploadedSlipPreviewUrl = null;
     }
-    showToast('✅ රිසිට්පත සාර්ථකව උඩුගත විය! Admin පරීක්ෂාවෙන් පසු PRO සක්‍රිය වේ.', 'gold', 5000);
+    showToast(t('slip_uploaded_ok'), 'gold', 5000);
   } catch (err) {
     console.error('Slip submit error:', err);
-    showToast('රිසිට්පත උඩුගත කිරීම අසාර්ථකයි: ' + (err.message || 'නැවත උත්සාහ කරන්න'), 'error', 4500);
+    showToast('Upload failed: ' + (err.message || 'Try again'), 'error', 4500);
   } finally {
     uiState.isSubmittingSlip = false;
     appHooks.renderApp();
@@ -272,29 +281,31 @@ export async function submitLiveBankSlip() {
 }
 
 /*************************************************************************
- * 3. LIVE ADMIN CONTROL PANEL (STRICTLY role === 'admin')
+ * 3. LIVE ADMIN CONTROL PANEL (SLIPS + FEEDBACKS INBOX + BULK CSV)
  *************************************************************************/
-export async function fetchAdminPendingSlips(includeSignedUrls = true) {
+export async function fetchAdminData(includeSignedUrls = true) {
   if (appState.user.role !== 'admin') return;
 
   try {
-    const [slipsRes, totalRes, proRes] = await Promise.all([
+    const [slipsRes, totalRes, proRes, fbRes] = await Promise.all([
       sb.from('payment_slips')
         .select('*, profiles:user_id(nickname, phone)')
         .eq('status', 'pending')
         .order('created_at', { ascending: false }),
       sb.from('profiles').select('id', { count: 'exact', head: true }),
-      sb.from('profiles').select('id', { count: 'exact', head: true }).eq('plan_status', 'pro')
+      sb.from('profiles').select('id', { count: 'exact', head: true }).eq('plan_status', 'pro'),
+      sb.from('feedbacks')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(40)
     ]);
-
-    if (slipsRes.error) {
-      console.error('Admin slips query error:', slipsRes.error);
-    }
 
     appState.adminStats = {
       totalUsers: totalRes.count || 0,
       activePro: proRes.count || 0
     };
+
+    appState.adminFeedbacks = fbRes.data || [];
 
     const rawSlips = slipsRes.data || [];
     if (includeSignedUrls) {
@@ -321,20 +332,32 @@ export async function fetchAdminPendingSlips(includeSignedUrls = true) {
   }
 }
 
+export function setAdminTab(tab) {
+  uiState.adminActiveTab = ['slips', 'feedbacks', 'csv'].includes(tab) ? tab : 'slips';
+  renderAdminModalBody();
+}
+
 export async function openAdminModal() {
   if (appState.user.role !== 'admin') {
-    showToast('මෙම පිටුව Admin පරිශීලකයින්ට පමණි.', 'error');
+    showToast('Admin access only.', 'error');
     return;
   }
 
   openModal(`
     <div class="p-6 text-center">
-      <div class="text-sm font-bold text-slate-600 dark:text-slate-300">Supabase වෙතින් Admin දත්ත පූරණය වෙමින් පවතී...</div>
+      <div class="text-sm font-bold text-slate-600 dark:text-slate-300">Loading Admin Panel...</div>
     </div>
   `);
 
-  await fetchAdminPendingSlips(true);
-  const pending = appState.adminSlips;
+  await fetchAdminData(true);
+  renderAdminModalBody();
+}
+
+function renderAdminModalBody() {
+  const pending = appState.adminSlips || [];
+  const feedbacks = appState.adminFeedbacks || [];
+  const newFbCount = feedbacks.filter(f => f.status === 'new').length;
+  const tab = uiState.adminActiveTab || 'slips';
   const utm = getUtmData();
 
   openModal(`
@@ -342,56 +365,61 @@ export async function openAdminModal() {
       <div class="flex items-center justify-between mb-3 shrink-0">
         <div>
           <h3 class="text-base font-extrabold text-amber-700 dark:text-gold-400">🛡️ IQ Guru Live Admin Panel</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Real Bank Slip Approval • Bulk CSV Upload</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Slips • Feedbacks Inbox • Bulk CSV</p>
         </div>
         <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-lg">✕</button>
       </div>
 
-      <div class="overflow-y-auto space-y-4 pr-1">
-        <div class="grid grid-cols-3 gap-2">
-          <div class="surface-subtle rounded-xl p-2.5 text-center">
-            <div class="text-lg font-extrabold text-slate-900 dark:text-white">${appState.adminStats.totalUsers}</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">Total Users</div>
-          </div>
-          <div class="surface-subtle border-amber-400/50 rounded-xl p-2.5 text-center">
-            <div class="text-lg font-extrabold text-amber-600 dark:text-amber-400">${pending.length}</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">Pending Slips</div>
-          </div>
-          <div class="surface-subtle border-emerald-400/50 rounded-xl p-2.5 text-center">
-            <div class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${appState.adminStats.activePro}</div>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">Active PRO</div>
-          </div>
+      <!-- Compact Stats -->
+      <div class="grid grid-cols-3 gap-2 mb-3 shrink-0">
+        <div class="surface-subtle rounded-xl p-2 text-center">
+          <div class="text-base font-extrabold text-slate-900 dark:text-white">${appState.adminStats.totalUsers}</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">Users</div>
         </div>
-
-        <div class="bg-sky-50 dark:bg-midnight-800 border border-sky-200 dark:border-sky-500/30 rounded-2xl p-3 text-xs">
-          <div class="font-extrabold text-sky-800 dark:text-sky-300 mb-1">📡 Session UTM Source</div>
-          <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-700 dark:text-slate-300">
-            <div><strong>source:</strong> ${escapeHtml(utm.source)}</div>
-            <div><strong>campaign:</strong> ${escapeHtml(utm.campaign)}</div>
-          </div>
+        <div class="surface-subtle border-amber-400/50 rounded-xl p-2 text-center">
+          <div class="text-base font-extrabold text-amber-600 dark:text-amber-400">${pending.length}</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">Pending Slips</div>
         </div>
+        <div class="surface-subtle border-emerald-400/50 rounded-xl p-2 text-center">
+          <div class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">${appState.adminStats.activePro}</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">Active PRO</div>
+        </div>
+      </div>
 
-        <div>
-          <h4 class="text-xs font-extrabold text-slate-900 dark:text-white mb-2">🏦 Pending Bank Slips (${pending.length})</h4>
+      <!-- Admin Tabs -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-200 dark:bg-midnight-950 p-1 rounded-xl mb-3 shrink-0 text-[11px] font-extrabold">
+        <button onclick="setAdminTab('slips')" class="py-1.5 rounded-lg transition ${tab === 'slips' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
+          🏦 Slips (${pending.length})
+        </button>
+        <button onclick="setAdminTab('feedbacks')" class="py-1.5 rounded-lg transition ${tab === 'feedbacks' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
+          💬 Feedback (${newFbCount})
+        </button>
+        <button onclick="setAdminTab('csv')" class="py-1.5 rounded-lg transition ${tab === 'csv' ? 'gold-gradient text-midnight-950' : 'text-slate-600 dark:text-slate-400'}">
+          📊 CSV Upload
+        </button>
+      </div>
+
+      <div class="overflow-y-auto space-y-3 pr-1 flex-1">
+        ${tab === 'slips' ? `
           ${pending.length === 0 ? `
-            <div class="surface-subtle rounded-xl p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              පරීක්ෂා කිරීමට නව රිසිට්පත් කිසිවක් නැත.
+            <div class="surface-subtle rounded-xl p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+              No pending bank slips to review.
             </div>
           ` : pending.map(s => {
             const prof = s.profiles || {};
-            const label = s.plan_type === '3month_2200' ? '3-මාසික (රු. 2,200)' : 'මාසික (රු. 900)';
-            const timeStr = new Date(s.created_at).toLocaleString('si-LK');
+            const label = s.plan_type === '3month_2200' ? '3-Month (Rs. 2,200)' : 'Monthly (Rs. 900)';
+            const timeStr = new Date(s.created_at).toLocaleString('en-LK');
             const safeSlipId = escapeHtml(s.id);
             return `
-              <div class="surface-subtle border-amber-400/40 rounded-2xl p-3 mb-2.5">
+              <div class="surface-subtle border-amber-400/40 rounded-2xl p-3">
                 <div class="flex items-center justify-between text-xs mb-1">
                   <span class="font-extrabold text-slate-900 dark:text-white">${escapeHtml(prof.nickname || 'User')}</span>
                   <span class="text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(timeStr)}</span>
                 </div>
                 <div class="text-[11px] text-slate-600 dark:text-slate-300 mb-2">
-                  ${escapeHtml(prof.phone || 'දුරකථන අංකය නැත')} • <strong class="text-amber-700 dark:text-gold-400">${label}</strong>
+                  ${escapeHtml(prof.phone || 'No phone')} • <strong class="text-amber-700 dark:text-gold-400">${label}</strong>
                 </div>
-                <a href="${escapeHtml(s.signedUrl)}" target="_blank" rel="noopener noreferrer" title="විශාල කර බලන්න">
+                <a href="${escapeHtml(s.signedUrl)}" target="_blank" rel="noopener noreferrer" title="Open Full Image">
                   <img src="${escapeHtml(s.signedUrl)}" alt="Bank Slip" class="w-full h-32 object-cover rounded-xl border border-slate-300 dark:border-slate-700 mb-2.5" />
                 </a>
                 <div class="grid grid-cols-3 gap-1.5">
@@ -402,19 +430,61 @@ export async function openAdminModal() {
               </div>
             `;
           }).join('')}
-        </div>
-
-        <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
-          <h4 class="text-xs font-extrabold text-slate-900 dark:text-white">📊 Bulk CSV Question Upload (Live DB)</h4>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Sample CSV ආකෘතියට අනුව සැකසූ ප්‍රශ්න එකවර Supabase <code>questions</code> වගුවට Upload කරන්න.</p>
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="downloadSampleCsv()" class="bg-white dark:bg-midnight-950 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 text-[11px] font-bold py-2 rounded-xl">⬇ Sample CSV</button>
-            <label class="cursor-pointer text-center bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold py-2 rounded-xl">
-              ⬆ Upload CSV
-              <input type="file" accept=".csv,text/csv" onchange="handleLiveCsvUpload(event)" class="hidden" />
-            </label>
+        ` : tab === 'feedbacks' ? `
+          ${feedbacks.length === 0 ? `
+            <div class="surface-subtle rounded-xl p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+              No student feedbacks yet.
+            </div>
+          ` : feedbacks.map(fb => {
+            const safeFbId = escapeHtml(fb.id);
+            const isResolved = fb.status === 'resolved';
+            const stars = '★'.repeat(Math.min(5, Math.max(1, Number(fb.rating) || 5)));
+            const timeStr = new Date(fb.created_at).toLocaleString('en-LK');
+            return `
+              <div class="surface-subtle rounded-2xl p-3 space-y-1.5 ${isResolved ? 'opacity-65' : 'border-amber-400/40'}">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(fb.nickname || 'Student')}</span>
+                  <span class="text-amber-500 text-xs shrink-0">${stars}</span>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                  <span class="uppercase font-bold">${escapeHtml(fb.category || 'suggestion')}</span>
+                  <span>${escapeHtml(timeStr)}</span>
+                </div>
+                ${fb.context_ref ? `<div class="text-[10px] font-bold text-red-600 dark:text-red-400">🚩 ${escapeHtml(fb.context_ref)}</div>` : ''}
+                <p class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed bg-white dark:bg-midnight-950/70 p-2 rounded-lg">${escapeHtml(fb.message)}</p>
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  ${!isResolved ? `
+                    <button onclick="adminUpdateFeedbackStatus('${safeFbId}', 'resolved')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
+                      ✓ Mark Resolved
+                    </button>
+                  ` : `<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">✓ Resolved</span>`}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        ` : `
+          <div class="bg-sky-50 dark:bg-midnight-800 border border-sky-200 dark:border-sky-500/30 rounded-2xl p-3 text-xs">
+            <div class="font-extrabold text-sky-800 dark:text-sky-300 mb-1">📡 Session UTM Source</div>
+            <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-700 dark:text-slate-300">
+              <div><strong>source:</strong> ${escapeHtml(utm.source)}</div>
+              <div><strong>campaign:</strong> ${escapeHtml(utm.campaign)}</div>
+            </div>
           </div>
-        </div>
+
+          <div class="surface-subtle rounded-2xl p-3.5 space-y-2.5">
+            <h4 class="text-xs font-extrabold text-slate-900 dark:text-white">📊 Bulk CSV Question Upload (Live DB)</h4>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              Upload questions directly into Supabase <code>questions</code> table using the Sample CSV template.
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="downloadSampleCsv()" class="bg-white dark:bg-midnight-950 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 text-[11px] font-bold py-2.5 rounded-xl">⬇ Sample CSV</button>
+              <label class="cursor-pointer text-center bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold py-2.5 rounded-xl">
+                ⬆ Upload CSV
+                <input type="file" accept=".csv,text/csv" onchange="handleLiveCsvUpload(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        `}
       </div>
     </div>
   `);
@@ -427,17 +497,37 @@ export async function adminHandleLiveSlip(slipId, action, days) {
     if (action === 'approve') {
       const { error } = await sb.rpc('admin_approve_slip', { p_slip_id: slipId, p_days: days });
       if (error) throw error;
-      showToast(`👑 PRO Pass (${days} Days) සාර්ථකව සක්‍රිය කළා!`, 'gold', 4000);
+      showToast(`👑 PRO Pass (${days} Days) Activated!`, 'gold', 4000);
     } else {
       const { error } = await sb.rpc('admin_reject_slip', { p_slip_id: slipId });
       if (error) throw error;
-      showToast('රිසිට්පත ප්‍රතික්ෂේප කළා.', 'info');
+      showToast('Slip rejected.', 'info');
     }
-    await openAdminModal();
+    await fetchAdminData(true);
+    renderAdminModalBody();
     appHooks.renderApp();
   } catch (err) {
     console.error('Admin RPC error:', err);
-    showToast('දෝෂය: ' + (err.message || 'නැවත උත්සාහ කරන්න'), 'error');
+    showToast('Error: ' + (err.message || 'Try again'), 'error');
+  }
+}
+
+export async function adminUpdateFeedbackStatus(fbId, status) {
+  if (appState.user.role !== 'admin') return;
+
+  try {
+    const { error } = await sb
+      .from('feedbacks')
+      .update({ status })
+      .eq('id', fbId);
+    if (error) throw error;
+
+    showToast('Feedback updated! ✓', 'success', 2000);
+    await fetchAdminData(true);
+    renderAdminModalBody();
+  } catch (err) {
+    console.error('Feedback status update error:', err);
+    showToast('Update failed: ' + (err.message || 'Try again'), 'error');
   }
 }
 
@@ -453,7 +543,7 @@ export function downloadSampleCsv() {
   a.download = 'iq_guru_questions_template.csv';
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Sample CSV Template එක Download විය!', 'success');
+  showToast('Sample CSV downloaded!', 'success');
 }
 
 function parseCsvLine(line) {
@@ -487,7 +577,7 @@ export async function handleLiveCsvUpload(event) {
   if (!file) return;
 
   if (file.size > 2 * 1024 * 1024) {
-    showToast('CSV ගොනුව 2MB ට වඩා අඩු විය යුතුය.', 'error');
+    showToast('CSV must be smaller than 2MB.', 'error');
     event.target.value = '';
     return;
   }
@@ -495,7 +585,7 @@ export async function handleLiveCsvUpload(event) {
   try {
     const rawText = (await file.text()).replace(/^\uFEFF/, '');
     const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0);
-    if (lines.length < 2) throw new Error('CSV ගොනුවේ දත්ත නොමැත.');
+    if (lines.length < 2) throw new Error('CSV has no rows.');
 
     const rows = [];
     for (let i = 1; i < lines.length; i++) {
@@ -515,15 +605,15 @@ export async function handleLiveCsvUpload(event) {
       }
     }
 
-    if (rows.length === 0) throw new Error('වලංගු ප්‍රශ්න පේළි හමු නොවීය.');
+    if (rows.length === 0) throw new Error('No valid rows found.');
 
     const { error } = await sb.from('questions').insert(rows);
     if (error) throw error;
 
-    showToast(`✅ ප්‍රශ්න ${rows.length}ක් සාර්ථකව Supabase Database එකට Upload විය!`, 'success', 4000);
+    showToast(`✅ ${rows.length} questions uploaded to Supabase!`, 'success', 4000);
   } catch (err) {
     console.error('CSV upload error:', err);
-    showToast('CSV Upload දෝෂය: ' + (err.message || 'ආකෘතිය පරීක්ෂා කරන්න'), 'error', 4500);
+    showToast('CSV Upload Error: ' + (err.message || 'Check format'), 'error', 4500);
   } finally {
     event.target.value = '';
   }

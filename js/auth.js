@@ -1,6 +1,6 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Deadlock-Free Auth, Eye-Catching Hero Landing,
- *                     Custom Exam Signup & 404 View
+ * IQ Guru (IQ ගුරු) — Deadlock-Free Auth, Full Trilingual Landing,
+ *                     Auto Referral Claim & Asia/Colombo Daily Sync
  * File: js/auth.js
  *************************************************************************/
 
@@ -16,7 +16,7 @@ import {
   consumePendingSecurityAlert
 } from './security-supabase.js';
 
-import { EXAM_OPTIONS } from './data.js';
+import { EXAM_OPTIONS, getExamLabel } from './data.js';
 import { t } from './i18n.js';
 
 import {
@@ -25,6 +25,8 @@ import {
   appHooks,
   resetSessionState,
   getUtmData,
+  getPendingReferralCode,
+  claimReferralCode,
   fetchUserExamAttempts,
   fetchLiveLeaderboard,
   showToast,
@@ -32,6 +34,19 @@ import {
   closeModal,
   renderAppFooter
 } from './state-utils.js';
+
+function getColomboTodayStr() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Colombo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
 
 /*************************************************************************
  * 1. DEADLOCK-FREE SUPABASE AUTH BOOTSTRAP & SESSION SYNC
@@ -46,7 +61,7 @@ export async function initSupabaseAuth() {
     }
 
     const { data: { session }, error } = await sb.auth.getSession();
-    scrubUrlParameters(['code', 'state'], true);
+    scrubUrlParameters(['code', 'state', 'ref', 'invite'], true);
 
     if (error) {
       console.error('Session bootstrap error:', error);
@@ -64,7 +79,7 @@ export async function initSupabaseAuth() {
       authListenerBound = true;
       sb.auth.onAuthStateChange((event, newSession) => {
         if (event === 'SIGNED_IN' && newSession) {
-          scrubUrlParameters(['code', 'state'], true);
+          scrubUrlParameters(['code', 'state', 'ref', 'invite'], true);
           if (newSession.user.id !== appState.lastSyncedUid) {
             setTimeout(() => {
               handleSignedInSession(newSession);
@@ -110,6 +125,12 @@ export async function handleSignedInSession(session, { force = false } = {}) {
     || email.split('@')[0]
     || 'Student_SL';
 
+  const metaExam = EXAM_OPTIONS.includes(session.user.user_metadata?.target_exam)
+    ? session.user.user_metadata.target_exam
+    : 'MSO 2026';
+
+  let shouldAutoClaimRef = '';
+
   try {
     let { data: profile, error: profErr } = await sb
       .from('profiles')
@@ -119,7 +140,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
     if (profErr) {
       console.error('Profile fetch error:', profErr);
-      showToast(`Profile පූරණ දෝෂය: ${profErr.message}`, 'error', 4500);
+      showToast(`Profile error: ${profErr.message}`, 'error', 4500);
     }
 
     if (!profile && !profErr) {
@@ -129,7 +150,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
         .upsert({
           id: uid,
           nickname: metaName.slice(0, 32),
-          target_exam: session.user.user_metadata?.target_exam || 'MSO 2026',
+          target_exam: metaExam,
           utm_source: utm.source,
           utm_campaign: utm.campaign
         }, { onConflict: 'id' })
@@ -138,7 +159,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
       if (upsertErr) {
         console.error('Profile fallback upsert error:', upsertErr);
-        showToast(`ගිණුම Database හි සැකසීම අසාර්ථකයි: ${upsertErr.message}`, 'error', 4500);
+        showToast(`Account setup failed: ${upsertErr.message}`, 'error', 4500);
       }
       profile = inserted || {};
     } else if (profile && (!profile.utm_source || profile.utm_source === 'Direct')) {
@@ -173,38 +194,57 @@ export async function handleSignedInSession(session, { force = false } = {}) {
       }
     }
 
+    const colomboToday = getColomboTodayStr();
+    const safeExam = EXAM_OPTIONS.includes(profile.target_exam) ? profile.target_exam : 'MSO 2026';
+
     appState.user = {
       id: uid,
       email,
       phone: profile.phone || '',
       nickname: profile.nickname || metaName,
-      targetExam: profile.target_exam || 'MSO 2026',
+      targetExam: safeExam,
       xp: Number(profile.xp_points) || 0,
-      streak: Number(profile.streak_days) || 1,
+      streak: Number(profile.streak_days) || 0,
       plan: computedPlan,
       planLabel: profile.plan_label || (isActivePro ? 'PRO Active' : 'Free Account'),
       planExpiresAt: profile.plan_expires_at || null,
       role: profile.role || 'user',
-      dailyChallengeDone: localStorage.getItem(`iq_daily_${uid}_${new Date().toDateString()}`) === '1'
+      referralCode: profile.referral_code || '',
+      referredBy: profile.referred_by || null,
+      referralCount: Number(profile.referral_count) || 0,
+      lastDailyDate: profile.last_daily_date || null,
+      dailyChallengeDone: profile.last_daily_date === colomboToday
     };
 
     appState.lastSyncedUid = uid;
+
+    // Check if an incoming referral code is waiting to be claimed automatically
+    const pendingRef = getPendingReferralCode();
+    if (pendingRef && !appState.user.referredBy && pendingRef !== appState.user.referralCode) {
+      shouldAutoClaimRef = pendingRef;
+    }
 
     const tasks = [
       fetchUserExamAttempts(uid),
       fetchLiveLeaderboard(uiState.rankFilter)
     ];
-    if (appState.user.role === 'admin' && typeof appHooks.syncAdminSlips === 'function') {
-      tasks.push(appHooks.syncAdminSlips(false));
+    if (appState.user.role === 'admin' && typeof appHooks.syncAdminData === 'function') {
+      tasks.push(appHooks.syncAdminData(false));
     }
     await Promise.all(tasks);
   } catch (err) {
     console.error('Data sync error:', err);
-    showToast('දත්ත පූරණයේ දෝෂයකි. කරුණාකර පිටුව Refresh කර නැවත උත්සාහ කරන්න.', 'error', 4500);
+    showToast('Sync error. Please refresh the page.', 'error', 4500);
   } finally {
     appState.isSyncingProfile = false;
     appState.authLoading = false;
     appHooks.renderApp();
+
+    if (shouldAutoClaimRef) {
+      setTimeout(() => {
+        claimReferralCode(shouldAutoClaimRef, { silent: true });
+      }, 300);
+    }
   }
 }
 
@@ -215,7 +255,7 @@ export async function handleGoogleLogin() {
   try {
     const strictRedirectUri = getStrictRedirectUri();
     createOAuthCsrfIntent();
-    showToast('ආරක්ෂිත Google PKCE පිවිසුම වෙත යොමු වෙමින් පවතී...', 'info', 2500);
+    showToast(t('google_redirecting'), 'info', 2500);
 
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
@@ -229,23 +269,7 @@ export async function handleGoogleLogin() {
     if (error) throw error;
   } catch (err) {
     console.error('Google OAuth error:', err);
-    showToast('Google Login දෝෂය: ' + (err.message || 'නැවත උත්සාහ කරන්න'), 'error', 4000);
-  }
-}
-
-export function handleSignupExamChange(val) {
-  const wrap = document.getElementById('auth-custom-exam-wrap');
-  const input = document.getElementById('auth-custom-exam');
-  if (!wrap || !input) return;
-
-  if (val === '__CUSTOM__') {
-    wrap.classList.remove('hidden');
-    input.required = true;
-    input.focus();
-  } else {
-    wrap.classList.add('hidden');
-    input.required = false;
-    input.value = '';
+    showToast(t('err_auth_failed'), 'error', 4000);
   }
 }
 
@@ -254,7 +278,7 @@ export async function handleEmailAuth(e) {
 
   const rate = checkAuthRateLimit();
   if (!rate.allowed) {
-    showToast(`🛡️ ආරක්ෂාව සඳහා තත්පර ${rate.waitSec}ක් රැඳී සිට නැවත උත්සාහ කරන්න.`, 'error', 4000);
+    showToast(t('err_rate_limit', { sec: rate.waitSec }), 'error', 4000);
     return;
   }
 
@@ -262,15 +286,15 @@ export async function handleEmailAuth(e) {
   const password = (document.getElementById('auth-password')?.value || '').trim();
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showToast('කරුණාකර නිවැරදි Email ලිපිනයක් ඇතුළත් කරන්න.', 'error');
+    showToast(t('err_email_invalid'), 'error');
     return;
   }
   if (uiState.authMode === 'signup' && password.length < 8) {
-    showToast('නව ගිණුමක් සඳහා මුරපදය අවම වශයෙන් අක්ෂර 8ක් විය යුතුය.', 'error');
+    showToast(t('err_pw_8'), 'error');
     return;
   }
   if (password.length < 6) {
-    showToast('මුරපදය (Password) අවම වශයෙන් අක්ෂර 6ක් විය යුතුය.', 'error');
+    showToast(t('err_pw_6'), 'error');
     return;
   }
 
@@ -284,22 +308,7 @@ export async function handleEmailAuth(e) {
     if (uiState.authMode === 'signup') {
       const nickname = ((document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0]).slice(0, 32);
       const examSelect = document.getElementById('auth-exam')?.value;
-      let targetExam = 'MSO 2026';
-
-      if (examSelect === '__CUSTOM__') {
-        const customExam = (document.getElementById('auth-custom-exam')?.value || '').trim().slice(0, 48);
-        if (!customExam) {
-          showToast('කරුණාකර ඔබගේ විභාගයේ නම ඇතුළත් කරන්න.', 'error');
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = t('signup_btn');
-          }
-          return;
-        }
-        targetExam = customExam;
-      } else if (EXAM_OPTIONS.includes(examSelect)) {
-        targetExam = examSelect;
-      }
+      const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
 
       const { data, error } = await sb.auth.signUp({
         email,
@@ -313,9 +322,9 @@ export async function handleEmailAuth(e) {
 
       clearAuthFailures();
       if (data?.session) {
-        showToast(`ආයුබෝවන් ${nickname}! ගිණුම සාර්ථකව සැකසුණා.`, 'success');
+        showToast(t('auth_created', { name: nickname }), 'success');
       } else {
-        showToast('ගිණුම සෑදුණා! කරුණාකර ඔබගේ Email පරීක්ෂා කර Confirm කර Login වන්න.', 'gold', 6000);
+        showToast(t('auth_confirm_email'), 'gold', 6000);
         uiState.authMode = 'signin';
         appHooks.renderApp();
       }
@@ -323,12 +332,12 @@ export async function handleEmailAuth(e) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
       clearAuthFailures();
-      showToast('සාර්ථකව පිවිසුණා! 🎉', 'success');
+      showToast(t('auth_signed_in'), 'success');
     }
   } catch (err) {
     console.error('Email auth error:', err);
     recordAuthFailure();
-    showToast('පිවිසීම අසාර්ථකයි. Email සහ මුරපදය නැවත පරීක්ෂා කරන්න.', 'error', 4000);
+    showToast(t('err_auth_failed'), 'error', 4000);
     if (btn) {
       btn.disabled = false;
       btn.textContent = uiState.authMode === 'signup' ? t('signup_btn') : t('signin_btn');
@@ -353,8 +362,8 @@ export function handleLogout() {
   openModal(`
     <div class="p-6 text-center">
       <div class="text-3xl mb-2">👋</div>
-      <h3 class="text-base font-extrabold text-slate-900 dark:text-white">ගිණුමෙන් ඉවත් වන්නද?</h3>
-      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">ඔබගේ XP ලකුණු සහ PRO තත්ත්වය ආරක්ෂිතව සුරැකී ඇත.</p>
+      <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('logout_confirm_title'))}</h3>
+      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5">${escapeHtml(t('logout_confirm_sub'))}</p>
       <div class="flex gap-2.5 mt-5">
         <button onclick="closeModal()" class="flex-1 surface-subtle text-slate-700 dark:text-slate-200 text-xs font-bold py-3 rounded-xl">${escapeHtml(t('cancel'))}</button>
         <button onclick="confirmLogoutNow()" class="flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold py-3 rounded-xl">${escapeHtml(t('logout'))}</button>
@@ -371,12 +380,12 @@ export async function confirmLogoutNow() {
     console.error('Sign out error:', e);
   }
   resetSessionState();
-  showToast('ඔබ සාර්ථකව ඉවත් වුණා.', 'info');
+  showToast(t('logout_done'), 'info');
   appHooks.renderApp();
 }
 
 /*************************************************************************
- * 3. EYE-CATCHING DECLUTTERED LANDING / LOGIN & CLEAN 404 PAGE
+ * 3. TRILINGUAL EYE-CATCHING HERO LANDING & CLEAN 404 PAGE
  *************************************************************************/
 export function render404Page() {
   return `
@@ -385,7 +394,8 @@ export function render404Page() {
         🧭
       </div>
       <span class="text-xs font-extrabold tracking-widest text-amber-700 dark:text-gold-400 bg-amber-100 dark:bg-gold-400/15 px-3 py-1 rounded-full">ERROR 404</span>
-      <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-3">ඔබ සෙවූ පිටුව හමු නොවීය</h1>
+      <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-3">${escapeHtml(t('err_404_title'))}</h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">${escapeHtml(t('err_404_sub'))}</p>
       <button onclick="exit404ToHome()" class="mt-6 gold-gradient text-midnight-950 font-extrabold text-sm px-6 py-3 rounded-xl shadow-lg hover:brightness-105 active:scale-95 transition">
         ← ${escapeHtml(t('nav_home'))}
       </button>
@@ -395,8 +405,16 @@ export function render404Page() {
 
 export function renderLandingLogin() {
   const isSignup = uiState.authMode === 'signup';
+  const pendingRef = getPendingReferralCode();
+
   return `
     <div class="px-4 sm:px-6 py-5 space-y-5 animate-fade-up">
+      ${pendingRef ? `
+        <div class="bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-400 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900 dark:text-emerald-200 text-center shadow-sm">
+          ${escapeHtml(t('ref_banner_landing', { code: pendingRef }))}
+        </div>
+      ` : ''}
+
       <!-- Eye-Catching Atmospheric Hero Banner -->
       <section class="hero-banner rounded-3xl p-5 sm:p-6 text-center text-white">
         <div class="relative z-10">
@@ -411,7 +429,6 @@ export function renderLandingLogin() {
             ${escapeHtml(t('hero_sub'))}
           </p>
 
-          <!-- Compact Visual Highlight Chips -->
           <div class="grid grid-cols-3 gap-2 mt-4">
             <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
               <div class="text-lg">📚</div>
@@ -470,15 +487,10 @@ export function renderLandingLogin() {
             </div>
             <div>
               <label for="auth-exam" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('exam_label'))}</label>
-              <select id="auth-exam" onchange="handleSignupExamChange(this.value)"
+              <select id="auth-exam"
                 class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none">
-                ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('')}
-                <option value="__CUSTOM__">${escapeHtml(t('custom_exam_opt'))}</option>
+                ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(getExamLabel(ex))}</option>`).join('')}
               </select>
-            </div>
-            <div id="auth-custom-exam-wrap" class="hidden">
-              <input id="auth-custom-exam" type="text" maxlength="48" placeholder="උදා: ග්‍රාම නිලධාරී 2026 / Customs"
-                class="w-full bg-slate-50 dark:bg-midnight-950 border border-amber-400 dark:border-gold-400/60 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
             </div>
           ` : ''}
 
@@ -511,7 +523,7 @@ export function renderLandingLogin() {
         </p>
       </section>
 
-      <!-- Separated Details, Pricing & FAQ Button (Keeps First Page Clean) -->
+      <!-- Separated Pricing & FAQ Trigger -->
       <div class="text-center">
         <button onclick="openFaqModal()"
           class="inline-flex items-center gap-2 surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 rounded-full px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 transition">

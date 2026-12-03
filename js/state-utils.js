@@ -1,22 +1,25 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Global State, Verified DB Sync, Expiry Reminder,
- *                     Custom Exam Selector & UI Utilities
+ * IQ Guru (IQ ගුරු) — Global State, Verified DB Sync, Referrals (+7d PRO),
+ *                     Feedback / Bug Reports & Trilingual UI Utilities
  * File: js/state-utils.js
  *************************************************************************/
 
-import { sb, escapeHtml, sanitizeUtmValue } from './security-supabase.js';
-import { FAQ_ITEMS, FALLBACK_LEADERBOARD, getPaperById } from './data.js';
-import { t } from './i18n.js';
+import { sb, SECURITY_CONFIG, escapeHtml, sanitizeUtmValue } from './security-supabase.js';
+import { EXAM_OPTIONS, FAQ_ITEMS, FALLBACK_LEADERBOARD, getPaperById, getQuestionById } from './data.js';
+import { t, pick } from './i18n.js';
 
 const THEME_KEY = 'iq_guru_theme';
 const UTM_KEY = 'iq_guru_utm_data';
 const MISTAKES_KEY = 'iq_guru_local_mistakes_v1';
+const PENDING_REF_KEY = 'iq_guru_pending_ref_v1';
 
 // Callback hooks registered by js/app.js to avoid circular imports
 export const appHooks = {
   renderApp: () => {},
   updateHeaderUI: () => {},
-  navigateTo: () => {}
+  navigateTo: () => {},
+  refreshSession: null,
+  syncAdminData: null
 };
 
 export function registerAppHooks(hooks) {
@@ -43,12 +46,17 @@ export const appState = {
     planLabel: 'Free Account',
     planExpiresAt: null,
     role: 'user',
+    referralCode: '',
+    referredBy: null,
+    referralCount: 0,
+    lastDailyDate: null,
     dailyChallengeDone: false
   },
   completedPapers: [],
   mistakeBank: loadLocalMistakes(),
   liveLeaderboard: [],
   adminSlips: [],
+  adminFeedbacks: [],
   adminStats: { totalUsers: 0, activePro: 0 }
 };
 
@@ -76,14 +84,23 @@ export const uiState = {
   uploadedSlipPreviewUrl: null,
   isSubmittingSlip: false,
 
+  feedbackRating: 5,
+  feedbackContext: '',
+  adminActiveTab: 'slips', // 'slips' | 'feedbacks' | 'csv'
+
   activeExam: null,
-  examTimerInterval: null
+  examTimerInterval: null,
+  dailyTimerInterval: null
 };
 
 export function resetSessionState() {
   if (uiState.examTimerInterval) {
     clearInterval(uiState.examTimerInterval);
     uiState.examTimerInterval = null;
+  }
+  if (uiState.dailyTimerInterval) {
+    clearInterval(uiState.dailyTimerInterval);
+    uiState.dailyTimerInterval = null;
   }
   uiState.activeExam = null;
   uiState.activeTopicId = null;
@@ -104,20 +121,27 @@ export function resetSessionState() {
     planLabel: 'Free Account',
     planExpiresAt: null,
     role: 'user',
+    referralCode: '',
+    referredBy: null,
+    referralCount: 0,
+    lastDailyDate: null,
     dailyChallengeDone: false
   };
   appState.completedPapers = [];
   appState.adminSlips = [];
+  appState.adminFeedbacks = [];
 }
 
 /*************************************************************************
- * 2. LOCAL PERSISTENCE (MISTAKES, UTM, THEME)
+ * 2. LOCAL PERSISTENCE (TRILINGUAL MISTAKES, UTM, REFERRAL, THEME)
  *************************************************************************/
 export function loadLocalMistakes() {
   try {
     const raw = localStorage.getItem(MISTAKES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Re-hydrate with latest trilingual question objects whenever possible
+    return parsed.map(item => (item?.id ? (getQuestionById(item.id) || item) : item));
   } catch (e) {
     return [];
   }
@@ -134,9 +158,43 @@ export function saveLocalMistakes() {
 export function addMistake(qObj) {
   if (!qObj || !qObj.id) return;
   if (!appState.mistakeBank.some(m => m.id === qObj.id)) {
-    appState.mistakeBank.push(qObj);
+    const canonical = getQuestionById(qObj.id) || qObj;
+    appState.mistakeBank.push(canonical);
     saveLocalMistakes();
   }
+}
+
+export function captureReferralParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const refRaw = params.get('ref') || params.get('invite');
+    if (refRaw) {
+      const cleaned = refRaw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 16);
+      if (cleaned.length >= 4) {
+        localStorage.setItem(PENDING_REF_KEY, cleaned);
+      }
+    }
+  } catch (e) {}
+}
+
+export function getPendingReferralCode() {
+  try {
+    return localStorage.getItem(PENDING_REF_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function clearPendingReferralCode() {
+  try {
+    localStorage.removeItem(PENDING_REF_KEY);
+  } catch (e) {}
+}
+
+export function getMyReferralLink() {
+  const code = appState.user.referralCode || '';
+  const base = SECURITY_CONFIG.CANONICAL_APP_URL;
+  return code ? `${base}?ref=${encodeURIComponent(code)}` : base;
 }
 
 export function captureUtmParams() {
@@ -151,14 +209,14 @@ export function captureUtmParams() {
         source: sanitizeUtmValue(utmSource, 'Direct'),
         medium: sanitizeUtmValue(utmMedium, 'none'),
         campaign: sanitizeUtmValue(utmCampaign, 'organic'),
-        capturedAt: new Date().toLocaleString('si-LK')
+        capturedAt: new Date().toLocaleString('en-LK')
       }));
     } else if (!localStorage.getItem(UTM_KEY)) {
       localStorage.setItem(UTM_KEY, JSON.stringify({
         source: 'fb_organic / Direct',
         medium: 'social',
         campaign: 'iq_guru_2026_launch',
-        capturedAt: new Date().toLocaleString('si-LK')
+        capturedAt: new Date().toLocaleString('en-LK')
       }));
     }
   } catch (e) {
@@ -203,7 +261,7 @@ export function toggleTheme() {
 }
 
 /*************************************************************************
- * 3. VERIFIED SUPABASE DATABASE SYNC (NO SILENT FAILURES)
+ * 3. VERIFIED SUPABASE DATABASE SYNC
  *************************************************************************/
 export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = {}) {
   if (!appState.user.id) {
@@ -248,7 +306,7 @@ export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = 
   } catch (err) {
     console.error('Verified profile sync failed:', err);
     if (showErrorToast) {
-      showToast(`දත්ත සුරැකීම අසාර්ථකයි: ${err.message || 'Database දෝෂයකි'}`, 'error', 4500);
+      showToast(`Save failed: ${err.message || 'Database error'}`, 'error', 4500);
     }
     return { ok: false, error: err };
   }
@@ -276,7 +334,7 @@ export async function saveExamAttemptToDb(attempt) {
     return { ok: true, data };
   } catch (err) {
     console.error('Exam attempt DB save failed:', err);
-    showToast(`විභාග ප්‍රතිඵල Database හි සුරැකීම අසාර්ථකයි: ${err.message || 'Schema/RLS පරීක්ෂා කරන්න'}`, 'error', 5000);
+    showToast(`${t('db_save_warn')} (${err.message || 'DB'})`, 'error', 5000);
     return { ok: false, error: err };
   }
 }
@@ -306,7 +364,7 @@ export async function fetchUserExamAttempts(uid) {
         total: row.total_questions,
         pct: row.accuracy_pct,
         avgSpeed: row.avg_speed_sec,
-        date: new Date(row.completed_at).toLocaleDateString('si-LK')
+        date: new Date(row.completed_at).toLocaleDateString('en-LK')
       };
     });
   } catch (e) {
@@ -338,56 +396,254 @@ export async function fetchLiveLeaderboard(filter = 'සියලුම') {
 }
 
 /*************************************************************************
- * 4. UNIVERSAL EXAM SELECTOR & PRO EXPIRY REMINDER
+ * 4. REFERRAL SYSTEM (+7 DAYS FREE PRO TO INVITER / +3 DAYS TO FRIEND)
  *************************************************************************/
-export async function updateUserTargetExam(rawExamName) {
-  const cleanExam = String(rawExamName || '').trim().slice(0, 48);
-  if (!cleanExam) return;
-
-  if (cleanExam === '__CUSTOM__') {
-    openCustomExamModal();
-    return;
+export async function claimReferralCode(rawCode, { silent = false } = {}) {
+  if (!appState.user.id) return { ok: false };
+  const clean = String(rawCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 16);
+  if (clean.length < 4) {
+    if (!silent) showToast(t('ref_err_invalid'), 'error');
+    return { ok: false };
   }
 
-  const res = await syncProfileSafeUpdate({ target_exam: cleanExam });
-  if (res.ok) {
-    appState.user.targetExam = cleanExam;
-    showToast(`🎯 ඉලක්කගත විභාගය: ${cleanExam}`, 'success', 2400);
-    appHooks.renderApp();
+  try {
+    const { data, error } = await sb.rpc('claim_referral', { p_code: clean });
+    if (error) throw error;
+
+    if (data?.ok) {
+      clearPendingReferralCode();
+      showToast(t('ref_claimed_ok', { name: data.referrer_name || 'Friend' }), 'gold', 5500);
+      if (typeof appHooks.refreshSession === 'function' && appState.session) {
+        await appHooks.refreshSession(appState.session, { force: true });
+      }
+      return { ok: true, data };
+    }
+
+    const reason = data?.reason || 'invalid_code';
+    if (reason === 'already_claimed' || reason === 'self_referral') {
+      clearPendingReferralCode();
+    }
+
+    if (!silent) {
+      const msgMap = {
+        self_referral: t('ref_err_self'),
+        already_claimed: t('ref_err_already'),
+        referrer_limit_reached: t('ref_err_limit'),
+        invalid_code: t('ref_err_invalid')
+      };
+      showToast(msgMap[reason] || t('ref_err_invalid'), 'error', 4000);
+    }
+    return { ok: false, reason };
+  } catch (err) {
+    console.error('Claim referral error:', err);
+    if (!silent) showToast(err.message || t('ref_err_invalid'), 'error');
+    return { ok: false };
   }
 }
 
-export function openCustomExamModal() {
+export function openReferralModal() {
+  const code = appState.user.referralCode || '...';
+  const link = getMyReferralLink();
+  const count = appState.user.referralCount || 0;
+  const canClaim = !appState.user.referredBy;
+  const waShareUrl = `https://wa.me/?text=${encodeURIComponent(t('ref_wa_text', { link }))}`;
+
   openModal(`
-    <div class="p-5 space-y-3.5">
+    <div class="p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">🎯 වෙනත් තරග විභාගයක් එක් කරන්න</h3>
+        <h3 class="text-base font-extrabold text-amber-700 dark:text-gold-400">${escapeHtml(t('ref_modal_title'))}</h3>
         <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-xl">✕</button>
       </div>
+
       <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-        ඔබ සූදානම් වන ඕනෑම රජයේ හෝ ආයතනික තරග විභාගයක නම සඳහන් කරන්න (උදා: ග්‍රාම නිලධාරී, රේගු, තැපැල්, ගුරු විභාග).
+        ${escapeHtml(t('ref_modal_sub'))}
       </p>
-      <div>
-        <label for="custom-exam-input" class="sr-only">Exam Name</label>
-        <input id="custom-exam-input" type="text" maxlength="48" placeholder="උදා: ග්‍රාම නිලධාරී 2026 / Customs"
-          class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
+
+      <div class="surface-subtle rounded-2xl p-4 text-center space-y-2 border-amber-400/40">
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${escapeHtml(t('ref_your_code'))}</div>
+        <div class="text-2xl font-extrabold font-mono tracking-widest text-amber-700 dark:text-gold-400">${escapeHtml(code)}</div>
+        <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+          ${escapeHtml(t('ref_invited_count', { count }))}
+        </div>
       </div>
-      <div class="flex gap-2">
-        <button onclick="closeModal()" class="flex-1 surface-subtle text-xs font-bold py-2.5 rounded-xl text-slate-700 dark:text-slate-200">${escapeHtml(t('cancel'))}</button>
-        <button onclick="saveCustomExamFromModal()" class="flex-1 gold-gradient text-midnight-950 text-xs font-extrabold py-2.5 rounded-xl shadow">${escapeHtml(t('save'))}</button>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button onclick="copyReferralLink()" class="surface-card hover:border-amber-400 text-slate-900 dark:text-white text-xs font-extrabold py-3 px-3 rounded-xl transition">
+          ${escapeHtml(t('ref_copy_link'))}
+        </button>
+        <a href="${waShareUrl}" target="_blank" rel="noopener noreferrer"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white text-center text-xs font-extrabold py-3 px-3 rounded-xl shadow transition">
+          ${escapeHtml(t('ref_share_wa'))}
+        </a>
       </div>
+
+      ${canClaim ? `
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-700/70 space-y-2">
+          <label for="manual-ref-code" class="block text-xs font-bold text-slate-700 dark:text-slate-300">${escapeHtml(t('ref_claim_label'))}</label>
+          <div class="flex gap-2">
+            <input id="manual-ref-code" type="text" maxlength="16" placeholder="${escapeHtml(t('ref_claim_placeholder'))}"
+              class="flex-1 uppercase font-mono bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none" />
+            <button id="claim-ref-btn" onclick="submitManualReferralCode()" class="gold-gradient text-midnight-950 text-xs font-extrabold px-4 py-2 rounded-xl shadow">
+              ${escapeHtml(t('ref_claim_btn'))}
+            </button>
+          </div>
+        </div>
+      ` : ''}
     </div>
   `);
 }
 
-export async function saveCustomExamFromModal() {
-  const val = (document.getElementById('custom-exam-input')?.value || '').trim().slice(0, 48);
-  if (!val) {
-    showToast('කරුණාකර විභාගයේ නම ඇතුළත් කරන්න.', 'error');
+export async function submitManualReferralCode() {
+  const input = document.getElementById('manual-ref-code');
+  const btn = document.getElementById('claim-ref-btn');
+  const val = (input?.value || '').trim();
+  if (!val) return;
+
+  if (btn) btn.disabled = true;
+  const res = await claimReferralCode(val, { silent: false });
+  if (res.ok) {
+    closeModal();
+  } else if (btn) {
+    btn.disabled = false;
+  }
+}
+
+export function copyReferralLink() {
+  copyText(getMyReferralLink(), 'Invite Link');
+}
+
+/*************************************************************************
+ * 5. FEEDBACK & QUESTION BUG REPORT SYSTEM (LIVE SUPABASE)
+ *************************************************************************/
+export function openFeedbackModal(presetCategory = 'suggestion', contextRef = '') {
+  if (!appState.session) {
+    showToast(t('login_title'), 'info');
     return;
   }
-  closeModal();
-  await updateUserTargetExam(val);
+
+  uiState.feedbackRating = 5;
+  uiState.feedbackContext = contextRef || '';
+
+  openModal(`
+    <div class="p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('fb_modal_title'))}</h3>
+        <button onclick="closeModal()" aria-label="${escapeHtml(t('close'))}" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-xl">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(t('fb_modal_sub'))}</p>
+
+      ${contextRef ? `
+        <div class="bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/40 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+          🚩 ${escapeHtml(contextRef)}
+        </div>
+      ` : ''}
+
+      <form onsubmit="submitFeedback(event)" class="space-y-3">
+        <div>
+          <span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">${escapeHtml(t('fb_rating_label'))}</span>
+          <div id="fb-stars-row" class="flex items-center gap-1.5">
+            ${[1, 2, 3, 4, 5].map(n => `
+              <button type="button" onclick="setFeedbackRating(${n})" data-star="${n}"
+                class="fb-star-btn w-9 h-9 rounded-xl border text-lg transition flex items-center justify-center ${n <= 5 ? 'bg-amber-100 dark:bg-gold-400/20 border-amber-400 text-amber-500' : 'surface-subtle text-slate-400'}">
+                ★
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <label for="fb-category" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('fb_cat_label'))}</label>
+          <select id="fb-category" class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none">
+            <option value="suggestion" ${presetCategory === 'suggestion' ? 'selected' : ''}>${escapeHtml(t('fb_cat_suggestion'))}</option>
+            <option value="bug" ${presetCategory === 'bug' ? 'selected' : ''}>${escapeHtml(t('fb_cat_bug'))}</option>
+            <option value="translation" ${presetCategory === 'translation' ? 'selected' : ''}>${escapeHtml(t('fb_cat_translation'))}</option>
+            <option value="praise" ${presetCategory === 'praise' ? 'selected' : ''}>${escapeHtml(t('fb_cat_praise'))}</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="fb-message" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('fb_msg_label'))}</label>
+          <textarea id="fb-message" rows="3" required maxlength="1000" placeholder="${escapeHtml(t('fb_msg_placeholder'))}"
+            class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none resize-none"></textarea>
+        </div>
+
+        <button id="fb-submit-btn" type="submit" class="w-full gold-gradient text-midnight-950 font-extrabold text-sm py-3 rounded-xl shadow disabled:opacity-50">
+          ${escapeHtml(t('fb_submit_btn'))}
+        </button>
+      </form>
+    </div>
+  `);
+}
+
+export function setFeedbackRating(stars) {
+  uiState.feedbackRating = Math.min(5, Math.max(1, Number(stars) || 5));
+  document.querySelectorAll('.fb-star-btn').forEach(btn => {
+    const val = Number(btn.getAttribute('data-star'));
+    if (val <= uiState.feedbackRating) {
+      btn.className = 'fb-star-btn w-9 h-9 rounded-xl border text-lg transition flex items-center justify-center bg-amber-100 dark:bg-gold-400/20 border-amber-400 text-amber-500';
+    } else {
+      btn.className = 'fb-star-btn w-9 h-9 rounded-xl border text-lg transition flex items-center justify-center surface-subtle text-slate-400';
+    }
+  });
+}
+
+export function reportQuestionIssue(questionId) {
+  openFeedbackModal('bug', t('report_q_context', { id: questionId }));
+}
+
+export async function submitFeedback(e) {
+  if (e) e.preventDefault();
+  if (!appState.user.id) return;
+
+  const msg = (document.getElementById('fb-message')?.value || '').trim();
+  const category = document.getElementById('fb-category')?.value || 'suggestion';
+  const btn = document.getElementById('fb-submit-btn');
+
+  if (msg.length < 3) {
+    showToast(t('fb_err_short'), 'error');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = t('submitting');
+  }
+
+  try {
+    const { error } = await sb.from('feedbacks').insert({
+      user_id: appState.user.id,
+      nickname: appState.user.nickname || 'Student',
+      rating: uiState.feedbackRating || 5,
+      category,
+      message: msg.slice(0, 1000),
+      context_ref: uiState.feedbackContext || null
+    });
+    if (error) throw error;
+
+    closeModal();
+    showToast(t('fb_success'), 'success', 3800);
+  } catch (err) {
+    console.error('Feedback submit error:', err);
+    showToast(`Error: ${err.message || 'Try again'}`, 'error', 4000);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = t('fb_submit_btn');
+    }
+  }
+}
+
+/*************************************************************************
+ * 6. FIXED EXAM SELECTOR & PRO EXPIRY REMINDER
+ *************************************************************************/
+export async function updateUserTargetExam(rawExamName) {
+  const cleanExam = EXAM_OPTIONS.includes(rawExamName) ? rawExamName : 'General IQ';
+  const res = await syncProfileSafeUpdate({ target_exam: cleanExam });
+  if (res.ok) {
+    appState.user.targetExam = cleanExam;
+    showToast(t('exam_switched_toast', { exam: cleanExam }), 'success', 2400);
+    appHooks.renderApp();
+  }
 }
 
 export function getProExpiryInfo() {
@@ -403,7 +659,7 @@ export function getProExpiryInfo() {
   return {
     expiringSoon: daysLeft >= 0 && daysLeft <= 7,
     daysLeft,
-    dateLabel: exp.toLocaleDateString('si-LK')
+    dateLabel: exp.toLocaleDateString('en-LK')
   };
 }
 
@@ -434,7 +690,7 @@ export function renderProExpiryBanner() {
 }
 
 /*************************************************************************
- * 5. STATS, LEVELS & UI HELPER UTILITIES
+ * 7. STATS, LEVELS, TOASTS, MODALS & SHARED FRAGMENTS
  *************************************************************************/
 export function getLevelInfo(xp) {
   if (xp >= 600) return { level: 4, title: 'Exam Ready', nextXp: 1000, pct: 100, color: 'text-amber-600 dark:text-gold-400' };
@@ -453,16 +709,17 @@ export function getAggregatedStats() {
 }
 
 export function getCombinedLeaderboard() {
+  const youTag = t('you_tag');
   const real = appState.liveLeaderboard || [];
   if (real.length >= 3) {
     return real
-      .map(r => (r.isMe ? { ...r, nickname: `${r.nickname} (ඔබ)` } : r))
+      .map(r => (r.isMe ? { ...r, nickname: `${r.nickname} (${youTag})` } : r))
       .sort((a, b) => b.xp - a.xp);
   }
   const stats = getAggregatedStats();
   const meEntry = {
     id: appState.user.id || 'me',
-    nickname: `${appState.user.nickname} (ඔබ)`,
+    nickname: `${appState.user.nickname} (${youTag})`,
     exam: appState.user.targetExam,
     accuracy: stats.accuracy || 0,
     avgSpeed: stats.avgSpeed || 55,
@@ -470,7 +727,7 @@ export function getCombinedLeaderboard() {
     isMe: true
   };
   const merged = [
-    ...real.map(r => (r.isMe ? { ...r, nickname: `${r.nickname} (ඔබ)` } : r)),
+    ...real.map(r => (r.isMe ? { ...r, nickname: `${r.nickname} (${youTag})` } : r)),
     ...(real.some(r => r.isMe) ? [] : [meEntry]),
     ...FALLBACK_LEADERBOARD
   ];
@@ -511,7 +768,7 @@ export async function copyText(text, label) {
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
-      showToast(`${label} පිටපත් විය! ✓ (${text})`, 'success', 2400);
+      showToast(t('copied_toast', { label }), 'success', 2400);
       return;
     }
   } catch (e) {}
@@ -524,9 +781,9 @@ export async function copyText(text, label) {
   ta.select();
   try {
     document.execCommand('copy');
-    showToast(`${label} පිටපත් විය! ✓ (${text})`, 'success', 2400);
+    showToast(t('copied_toast', { label }), 'success', 2400);
   } catch (e) {
-    showToast('පිටපත් කිරීමට නොහැකි විය.', 'error');
+    showToast('Copy failed', 'error');
   }
   document.body.removeChild(ta);
 }
@@ -540,6 +797,10 @@ export function openModal(htmlContent) {
 }
 
 export function closeModal() {
+  if (uiState.dailyTimerInterval) {
+    clearInterval(uiState.dailyTimerInterval);
+    uiState.dailyTimerInterval = null;
+  }
   const overlay = document.getElementById('modal-overlay');
   if (overlay) overlay.classList.add('hidden');
 }
@@ -565,13 +826,11 @@ export function initScrollAndModalListeners() {
   });
 }
 
-/*************************************************************************
- * 6. SHARED REUSABLE UI FRAGMENTS (CLEAN FOOTER & SEPARATED FAQ MODAL)
- *************************************************************************/
-export function renderSkeletonView(label = 'Loading...') {
+export function renderSkeletonView(label = '') {
+  const txt = label || t('loading_data');
   return `
     <div class="p-4 space-y-4">
-      <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center pt-2">${escapeHtml(label)}</div>
+      <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center pt-2">${escapeHtml(txt)}</div>
       <div class="skeleton h-28 rounded-3xl w-full"></div>
       <div class="grid grid-cols-2 gap-3">
         <div class="skeleton h-20 rounded-2xl"></div>
@@ -588,11 +847,11 @@ export function renderFaqSection() {
       ${FAQ_ITEMS.map(item => `
         <details class="surface-subtle rounded-2xl p-3.5 group">
           <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-            <span>${item.q}</span>
+            <span>${escapeHtml(pick(item.q))}</span>
             <span class="text-amber-600 dark:text-gold-400 text-base shrink-0 group-open:rotate-45 transition-transform">+</span>
           </summary>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/70 leading-relaxed">
-            ${item.a}
+            ${escapeHtml(pick(item.a))}
           </p>
         </details>
       `).join('')}
@@ -610,10 +869,8 @@ export function openFaqModal() {
 
       <div class="overflow-y-auto space-y-3 pr-1">
         <div class="bg-amber-50 dark:bg-midnight-800 border border-amber-300 dark:border-gold-400/35 rounded-2xl p-3.5 text-xs space-y-1">
-          <div class="font-extrabold text-amber-800 dark:text-gold-400">👑 සරල Prepaid සැලසුම් (Auto-Charge නැත)</div>
-          <p class="text-slate-700 dark:text-slate-200 leading-relaxed">
-            මාසිකව <strong>රු. 900/-</strong> (දින 30) හෝ 3-මාසිකව <strong>රු. 2,200/-</strong> (දින 90 — රු. 500/- ක ඉතිරියක්). Bank Slip හෝ WhatsApp හරහා ක්ෂණිකව සක්‍රිය කළ හැක.
-          </p>
+          <div class="font-extrabold text-amber-800 dark:text-gold-400">${escapeHtml(t('prepaid_summary_title'))}</div>
+          <p class="text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(t('prepaid_summary_desc'))}</p>
         </div>
         ${renderFaqSection()}
       </div>
@@ -631,10 +888,16 @@ export function renderAppFooter() {
       <p class="text-[11px] text-slate-500 dark:text-slate-400">
         ${escapeHtml(t('footer_copy'))}
       </p>
-      <div class="flex items-center justify-center text-[11px]">
+      <div class="flex items-center justify-center gap-3 text-[11px]">
         <button onclick="copyText('0702529347', 'WhatsApp')" class="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold">
           WhatsApp: 070 252 9347
         </button>
+        ${appState.session ? `
+          <span class="text-slate-400">•</span>
+          <button onclick="openFeedbackModal('suggestion', '')" class="text-amber-700 dark:text-gold-400 hover:underline font-semibold">
+            ${escapeHtml(t('feedback_btn'))}
+          </button>
+        ` : ''}
       </div>
     </footer>
   `;

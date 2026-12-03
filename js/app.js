@@ -1,5 +1,5 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Main Router, Trilingual Sync, Exam Full-Fit & Boot
+ * IQ Guru (IQ ගුරු) — Main Router, Trilingual Sync, Referral Capture & Boot
  * File: js/app.js
  *************************************************************************/
 
@@ -12,10 +12,16 @@ import {
   initTheme,
   toggleTheme,
   captureUtmParams,
+  captureReferralParam,
   fetchLiveLeaderboard,
   updateUserTargetExam,
-  openCustomExamModal,
-  saveCustomExamFromModal,
+  openReferralModal,
+  submitManualReferralCode,
+  copyReferralLink,
+  openFeedbackModal,
+  setFeedbackRating,
+  reportQuestionIssue,
+  submitFeedback,
   openFaqModal,
   getLevelInfo,
   showToast,
@@ -27,8 +33,8 @@ import {
 
 import {
   initSupabaseAuth,
+  handleSignedInSession,
   handleGoogleLogin,
-  handleSignupExamChange,
   handleEmailAuth,
   setAuthMode,
   togglePasswordVisibility,
@@ -42,7 +48,6 @@ import {
   renderDashboard,
   openProgressModal,
   openEditProfileModal,
-  handleProfileExamSelectChange,
   saveProfileEdits,
   openDailyChallengeModal,
   answerDaily,
@@ -85,9 +90,11 @@ import {
   renderProUpgrade,
   handleSlipFileChange,
   submitLiveBankSlip,
-  fetchAdminPendingSlips,
+  fetchAdminData,
+  setAdminTab,
   openAdminModal,
   adminHandleLiveSlip,
+  adminUpdateFeedbackStatus,
   downloadSampleCsv,
   handleLiveCsvUpload
 } from './pro-admin.js';
@@ -182,8 +189,10 @@ function updateHeaderUI() {
   const isLoggedIn = Boolean(appState.session);
   const isAdmin = isLoggedIn && appState.user.role === 'admin';
   const isLiveExam = Boolean(uiState.activeExam && !uiState.activeExam.submitted);
+  const hasAdminAlerts = appState.adminSlips.length > 0
+    || appState.adminFeedbacks.some(f => f.status === 'new');
 
-  if (dot) dot.classList.toggle('hidden', appState.adminSlips.length === 0);
+  if (dot) dot.classList.toggle('hidden', !hasAdminAlerts);
 
   // Remove extra bottom scroll padding during active exams
   if (main) {
@@ -284,7 +293,7 @@ function renderApp() {
   }
 
   if (appState.authLoading) {
-    main.innerHTML = renderSkeletonView('IQ Guru සජීවී පද්ධතියට සම්බන්ධ වෙමින් පවතී...');
+    main.innerHTML = renderSkeletonView(t('loading_app'));
     return;
   }
 
@@ -326,11 +335,12 @@ registerAppHooks({
   renderApp,
   updateHeaderUI,
   navigateTo,
-  syncAdminSlips: fetchAdminPendingSlips
+  refreshSession: handleSignedInSession,
+  syncAdminData: fetchAdminData
 });
 
 Object.assign(window, {
-  // Core Router, Language & Global UI
+  // Core Router, Language, Referrals & Feedbacks
   renderApp,
   navigateTo,
   handleBrandClick,
@@ -341,22 +351,25 @@ Object.assign(window, {
   closeModal,
   openFaqModal,
   updateUserTargetExam,
-  openCustomExamModal,
-  saveCustomExamFromModal,
+  openReferralModal,
+  submitManualReferralCode,
+  copyReferralLink,
+  openFeedbackModal,
+  setFeedbackRating,
+  reportQuestionIssue,
+  submitFeedback,
 
   // Auth
   handleGoogleLogin,
-  handleSignupExamChange,
   handleEmailAuth,
   setAuthMode,
   togglePasswordVisibility,
   handleLogout,
   confirmLogoutNow,
 
-  // Dashboard, Progress, Profile, Daily Challenge, Mistake Bank & Theory
+  // Dashboard, Progress, Profile, Daily 5-Min Challenge, Mistake Bank & Theory
   openProgressModal,
   openEditProfileModal,
-  handleProfileExamSelectChange,
   saveProfileEdits,
   openDailyChallengeModal,
   answerDaily,
@@ -391,8 +404,10 @@ Object.assign(window, {
   setSelectedPayMethod,
   handleSlipFileChange,
   submitLiveBankSlip,
+  setAdminTab,
   openAdminModal,
   adminHandleLiveSlip,
+  adminUpdateFeedbackStatus,
   downloadSampleCsv,
   handleLiveCsvUpload
 });
@@ -404,6 +419,7 @@ function bootstrapApp() {
   initTheme();
   applyStaticTranslations();
   captureUtmParams();
+  captureReferralParam();
   checkHashRoute();
   initScrollAndModalListeners();
 
