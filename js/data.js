@@ -93,14 +93,14 @@ export const FAQ_ITEMS = [
   },
   {
     q: {
-      si: 'යාළුවන්ට Invite කර නොමිලේ PRO ගන්නේ කෙසේද?',
-      en: 'How can I earn 7 days of FREE PRO via Referrals?',
-      ta: 'நண்பர்களை அழைத்து 7 நாட்கள் இலவச PRO பெறுவது எப்படி?'
+      si: 'යාළුවන්ට Invite කර අමතර PRO දින ලබාගන්නේ කෙසේද?',
+      en: 'How do I earn +5 extra PRO days via Referrals?',
+      ta: 'நண்பர்களை அழைத்து +5 கூடுதல் PRO நாட்கள் பெறுவது எப்படி?'
     },
     a: {
-      si: 'Dashboard එකේ ඇති ඔබේ Invite Link එක යාළුවන්ට යවන්න. ඔවුන් ලියාපදිංචි වූ සැණින් ඔබට දින 7ක් නොමිලේ PRO සහ ඔබේ යාළුවාට දින 3ක Welcome PRO ලැබේ.',
-      en: 'Share your personal Invite Link from the Dashboard. As soon as a friend signs up using your code, you receive 7 FREE PRO days and your friend gets a 3-day Welcome PRO trial.',
-      ta: 'முகப்புப் பக்கத்திலுள்ள உங்கள் அழைப்பு இணைப்பைப் பகிரவும். நண்பர் இணைந்தவுடன் உங்களுக்கு 7 நாட்கள் இலவச PRO மற்றும் அவருக்கு 3 நாட்கள் இலவச PRO கிடைக்கும்.'
+      si: 'PRO සැලසුම සක්‍රිය කළ සිසුන්ට Dashboard හි Invite Link එකක් හිමිවේ. එම Link එකෙන් යාළුවෙක් පළමු වරට PRO මිලදී ගත් විට යාළුවාට රු. 150/- වට්ටමක් සහ ඔබට ස්වයංක්‍රීයව අමතර PRO දින 5ක් හිමිවේ.',
+      en: 'Paid PRO members unlock an Invite Link on their Dashboard. When a friend purchases their first PRO Pass via your link, they get Rs. 150/- OFF and you automatically receive +5 extra PRO days.',
+      ta: 'கட்டணம் செலுத்திய PRO உறுப்பினர்களுக்கு அழைப்பு இணைப்பு கிடைக்கும். அதன் மூலம் நண்பர் முதல் முறை PRO வாங்கும்போது அவருக்கு ரூ. 150/- தள்ளுபடியும் உங்களுக்கு +5 PRO நாட்களும் கிடைக்கும்.'
     }
   },
   {
