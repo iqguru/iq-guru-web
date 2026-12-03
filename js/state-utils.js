@@ -306,7 +306,14 @@ export async function syncProfileSafeUpdate(fields, { showErrorToast = true } = 
   } catch (err) {
     console.error('Verified profile sync failed:', err);
     if (showErrorToast) {
-      showToast(`Save failed: ${err.message || 'Database error'}`, 'error', 4500);
+      const isDup = err?.code === '23505' || String(err?.message || '').toLowerCase().includes('nickname');
+      showToast(
+        isDup
+          ? 'මෙම Nickname එක දැනටමත් වෙනත් අයෙකු භාවිතා කරයි. වෙනත් නමක් තෝරන්න.'
+          : `Save failed: ${err.message || 'Database error'}`,
+        'error',
+        4500
+      );
     }
     return { ok: false, error: err };
   }
