@@ -190,11 +190,11 @@ html.dark .expiry-banner {
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translate(-14px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate(0);
   }
 }
 
