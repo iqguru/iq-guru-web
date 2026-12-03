@@ -1,6 +1,7 @@
 /*************************************************************************
  * IQ Guru (IQ ගුරු) — Trilingual Hero Dashboard, Daily 5-Min Challenge,
- *                     Referral Card, Mistake Bank & Trilingual Theory Arena
+ *                     Paid-Only Referral Card, Unique Nickname Profile,
+ *                     Mistake Bank & Trilingual Theory Arena
  * File: js/dashboard-theory.js
  *************************************************************************/
 
@@ -23,6 +24,7 @@ import {
   getLevelInfo,
   getAggregatedStats,
   getUserRank,
+  canInviteFriends,
   getMyReferralLink,
   renderProExpiryBanner,
   showToast,
@@ -45,7 +47,7 @@ function formatDailyTimer(sec) {
 }
 
 /*************************************************************************
- * 1. EYE-CATCHING TRILINGUAL DASHBOARD + REFERRAL CARD
+ * 1. EYE-CATCHING TRILINGUAL DASHBOARD + PAID-ONLY REFERRAL CARD
  *************************************************************************/
 export function renderDashboard() {
   const lvl = getLevelInfo(appState.user.xp);
@@ -184,21 +186,23 @@ export function renderDashboard() {
         </div>
       </section>
 
-      <!-- Organic Growth Referral Banner (+7 Days Free PRO) -->
-      <button onclick="openReferralModal()"
-        class="action-tile w-full text-left bg-gradient-to-r from-emerald-600/15 via-teal-500/10 to-amber-500/15 dark:from-emerald-950/80 dark:via-midnight-800 dark:to-amber-950/60 border border-emerald-400/50 dark:border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-300 leading-snug">
-            ${escapeHtml(t('ref_card_title'))}
+      <!-- Paid PRO Members ONLY: Referral Banner (+5 Extra PRO Days) -->
+      ${canInviteFriends() ? `
+        <button onclick="openReferralModal()"
+          class="action-tile w-full text-left bg-gradient-to-r from-emerald-600/15 via-teal-500/10 to-amber-500/15 dark:from-emerald-950/80 dark:via-midnight-800 dark:to-amber-950/60 border border-emerald-400/50 dark:border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-300 leading-snug">
+              ${escapeHtml(t('ref_card_title'))}
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+              ${escapeHtml(t('ref_card_sub'))}
+            </p>
           </div>
-          <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-            ${escapeHtml(t('ref_card_sub'))}
-          </p>
-        </div>
-        <span class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl shadow">
-          ${escapeHtml(t('ref_card_cta'))}
-        </span>
-      </button>
+          <span class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl shadow">
+            ${escapeHtml(t('ref_card_cta'))}
+          </span>
+        </button>
+      ` : ''}
 
       ${renderAppFooter()}
     </div>
@@ -281,7 +285,7 @@ export function openProgressModal() {
 }
 
 /*************************************************************************
- * 3. CLEAN PROFILE & TARGET EXAM EDIT MODAL (NO CUSTOM EXAM OPTION)
+ * 3. CLEAN PROFILE & TARGET EXAM EDIT MODAL (UNIQUE NICKNAME GUARD)
  *************************************************************************/
 export function openEditProfileModal() {
   const currentExam = EXAM_OPTIONS.includes(appState.user.targetExam)
@@ -330,16 +334,20 @@ export async function saveProfileEdits() {
     btn.textContent = '...';
   }
 
+  // Verify Unique Nickname before saving
   const { data: isAvail } = await sb.rpc('check_nickname_available', {
     p_nickname: nick,
     p_exclude_uid: appState.user.id
   });
   if (isAvail === false) {
     showToast('මෙම Nickname එක දැනටමත් භාවිතයේ ඇත. කරුණාකර වෙනත් නමක් යොදන්න.', 'error', 4000);
-    if (btn) { btn.disabled = false; btn.textContent = t('save'); }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = t('save');
+    }
     return;
   }
-  
+
   const res = await syncProfileSafeUpdate({
     nickname: nick,
     phone: phone || null,
@@ -492,7 +500,11 @@ async function finishDailyChallenge() {
     }
   }
 
-  const shareText = `⚡ ${t('daily_complete_title')} ${dailyScore}/${dailyQuestions.length} • 🔥 ${newStreak} ${t('streak_days')}! ${t('ref_wa_text', { link: getMyReferralLink() })}`;
+  const shareLink = getMyReferralLink();
+  const shareTail = canInviteFriends()
+    ? t('ref_wa_text', { link: shareLink })
+    : `IQ Guru 👉 ${shareLink}`;
+  const shareText = `⚡ ${t('daily_complete_title')} ${dailyScore}/${dailyQuestions.length} • 🔥 ${newStreak} ${t('streak_days')}! ${shareTail}`;
   const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   openModal(`
@@ -897,16 +909,13 @@ export function promptProUpgrade(itemName) {
         ${escapeHtml(t('pro_upgrade_prompt_desc'))}
       </p>
       <div class="flex gap-2.5 pt-2">
-        <button onclick="closeModal(); openReferralModal();" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold py-3 rounded-xl shadow">
-          🎁 +7d Free
+        <button onclick="closeModal()" class="flex-1 surface-subtle text-slate-700 dark:text-slate-300 text-xs font-bold py-3 rounded-xl">
+          ${escapeHtml(t('cancel'))}
         </button>
         <button onclick="closeModal(); navigateTo('pro');" class="flex-1 gold-gradient text-midnight-950 text-xs font-extrabold py-3 rounded-xl shadow">
           ${escapeHtml(t('nav_pro'))} →
         </button>
       </div>
-      <button onclick="closeModal()" class="w-full surface-subtle text-slate-600 dark:text-slate-300 text-xs font-bold py-2.5 rounded-xl">
-        ${escapeHtml(t('cancel'))}
-      </button>
     </div>
   `);
 }
