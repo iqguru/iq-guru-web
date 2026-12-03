@@ -1340,15 +1340,39 @@ export function getPaperById(paperId, targetExam = 'General IQ') {
 /**
  * Daily 5-Minute Challenge: 5 trilingual questions rotated automatically every day
  */
+/**
+ * Daily 5-Minute Challenge: 5 trilingual questions uniquely shuffled
+ * every day at midnight (Asia/Colombo) from the full question pool.
+ */
 export function getDailyChallengeQuestions() {
-  const daySeed = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-  const poolLen = PAPER_01_QUESTIONS.length;
-  const start = (daySeed * 3) % poolLen;
-  const selected = [];
-  for (let i = 0; i < 5; i++) {
-    selected.push(PAPER_01_QUESTIONS[(start + i) % poolLen]);
+  let dateKey = '';
+  try {
+    dateKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Colombo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch (e) {
+    dateKey = new Date().toISOString().slice(0, 10);
   }
-  return selected;
+
+  // Deterministic seed from Colombo YYYY-MM-DD
+  let seed = 2166136261;
+  for (let i = 0; i < dateKey.length; i++) {
+    seed ^= dateKey.charCodeAt(i);
+    seed = Math.imul(seed, 16777619) >>> 0;
+  }
+
+  // Seeded Fisher-Yates shuffle over ALL questions
+  const pool = [...ALL_QUESTIONS_POOL];
+  for (let i = pool.length - 1; i > 0; i--) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  return pool.slice(0, 5);
 }
 
 export const FALLBACK_LEADERBOARD = [
