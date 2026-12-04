@@ -54,6 +54,9 @@ export const appState = {
     lastDailyDate: null,
     dailyChallengeDone: false
   },
+  pastPapersCatalog: [],
+  pastPapersCatalogAttempted: false,
+  pastPaperDetailsCache: {},
   topicsCatalog: [],
   topicDetailsCache: {},
   topicsLoadedFromDb: false,
@@ -175,6 +178,65 @@ export async function fetchTopicsCatalog() {
   } catch (e) {
     console.error('Topics catalog load skipped:', e);
   }
+}
+
+export async function fetchPastPapersCatalog(force = false) {
+  if (!appState.session) return [];
+  if (appState.pastPapersCatalogAttempted && !force && appState.pastPapersCatalog.length > 0) {
+    return appState.pastPapersCatalog;
+  }
+  appState.pastPapersCatalogAttempted = true;
+  try {
+    const { data, error } = await sb.rpc('get_past_papers_catalog');
+    if (error) throw error;
+    appState.pastPapersCatalog = (data || []).map(row => ({
+      id: row.id,
+      examCategory: row.exam_category,
+      examYear: row.exam_year,
+      paperType: row.paper_type,
+      sortOrder: row.sort_order,
+      isPro: Boolean(row.is_pro),
+      durationMin: Number(row.duration_min) || 30,
+      title: row.title_json || {},
+      subtitle: row.subtitle_json || {},
+      questionCount: Number(row.question_count) || 0,
+      bestPct: Number(row.best_pct ?? -1),
+      attemptsCount: Number(row.attempts_count) || 0
+    }));
+  } catch (err) {
+    console.error('fetchPastPapersCatalog error:', err);
+  }
+  return appState.pastPapersCatalog;
+}
+
+export async function fetchPastPaperDetail(paperId) {
+  if (!appState.session) return { ok: false, reason: 'unauthorized' };
+  if (appState.pastPaperDetailsCache[paperId]) {
+    return { ok: true, paper: appState.pastPaperDetailsCache[paperId] };
+  }
+  try {
+    const { data, error } = await sb.rpc('get_past_paper_detail', { p_paper_id: paperId });
+    if (error) throw error;
+    if (!data?.ok) return { ok: false, reason: data?.reason || 'error' };
+    appState.pastPaperDetailsCache[paperId] = data.paper;
+    return { ok: true, paper: data.paper };
+  } catch (err) {
+    console.error('fetchPastPaperDetail error:', err);
+    return { ok: false, reason: 'error' };
+  }
+}
+
+export function getDailyGoalStats() {
+  const todayKey = `iqguru_daily_q_${new Date().toISOString().slice(0, 10)}`;
+  const done = Number(localStorage.getItem(todayKey) || 0);
+  const target = 20;
+  return { done, target, pct: Math.min(100, Math.round((done / target) * 100)) };
+}
+
+export function incrementDailyGoal(count = 1) {
+  const todayKey = `iqguru_daily_q_${new Date().toISOString().slice(0, 10)}`;
+  const next = Number(localStorage.getItem(todayKey) || 0) + count;
+  localStorage.setItem(todayKey, String(next));
 }
 
 export async function fetchTopicDetail(topicId) {
