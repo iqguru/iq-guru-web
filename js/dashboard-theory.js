@@ -131,6 +131,7 @@ export function renderDashboard() {
   const pastPapersCount = catalogList.filter(p => p.paperType === 'past_paper' && p.questionCount > 0).length;
   const modelPapersCount = catalogList.filter(p => p.paperType === 'model_paper' && p.questionCount > 0).length;
   const dailyGoal = getDailyGoalStats();
+  const goalComplete = dailyGoal.done >= dailyGoal.target;
 
   const pastPaperTitle = lbl('පසුගිය විභාග පත්‍ර', 'Past Exam Papers', 'கடந்தகால வினாத்தாள்கள்');
   const pastPaperSub = lbl(
@@ -142,50 +143,60 @@ export function renderDashboard() {
   const qUnit = lbl('ප්‍රශ්න', 'Qs', 'வினா');
 
   const planBadge = appState.user.plan === 'pro'
-    ? `<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('pro_active'))}</span>`
+    ? `<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap">${escapeHtml(t('pro_active'))}</span>`
     : appState.user.plan === 'pending'
-    ? `<span class="bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('slip_pending'))}</span>`
-    : `<span class="bg-white/10 border border-white/20 text-slate-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('free_account'))}</span>`;
+    ? `<span class="bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap">${escapeHtml(t('slip_pending'))}</span>`
+    : `<span class="bg-white/10 border border-white/20 text-slate-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap">${escapeHtml(t('free_account'))}</span>`;
 
   return `
-    <div class="p-4 sm:p-5 pb-24 space-y-4 animate-fade-up">
+    <div class="p-4 sm:p-5 pb-32 space-y-4 animate-fade-up">
       ${renderProExpiryBanner()}
 
       <!-- Eye-Comfort Hero Welcome + Daily Study Goal -->
-      <section class="hero-banner rounded-3xl p-5 text-slate-100">
+      <section class="hero-banner rounded-3xl p-4 sm:p-5 text-slate-100">
         <div class="relative z-10 space-y-3.5">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <p class="text-[11px] font-medium text-slate-300">${escapeHtml(t('welcome'))} 👋</p>
               <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">${escapeHtml(appState.user.nickname)}</h1>
-              <button onclick="openEditProfileModal()" class="mt-2 inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-amber-400/35 rounded-full px-3 py-1 text-[11px] font-bold text-amber-200 transition max-w-full">
-                <span class="truncate">🎯 ${escapeHtml(examLabel)}</span>
-                <span class="opacity-80 text-[10px] shrink-0">✎</span>
-              </button>
             </div>
             <div class="text-right flex flex-col items-end gap-1.5 shrink-0">
               ${planBadge}
-              <div class="inline-flex items-center gap-1 bg-orange-500/20 border border-orange-400/35 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-orange-200">
+              <div class="inline-flex items-center gap-1 bg-orange-500/20 border border-orange-400/35 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-orange-200 whitespace-nowrap">
                 <span>🔥</span><span>${appState.user.streak} ${escapeHtml(t('streak_days'))}</span>
               </div>
             </div>
           </div>
 
-          <!-- Dual Progress: Level XP + Today's Goal -->
+          <!-- Full-Width Friendly Target Exam Selector Pill (No Awkward Mobile Clip) -->
+          <div>
+            <button onclick="openEditProfileModal()"
+              class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-amber-400/35 rounded-full px-3 py-1 text-[11px] font-bold text-amber-200 transition max-w-full">
+              <span class="truncate">🎯 ${escapeHtml(examLabel)}</span>
+              <span class="opacity-80 text-[10px] shrink-0">✎</span>
+            </button>
+          </div>
+
+          <!-- Dual Progress: Level XP + Today's Study Goal -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="bg-slate-950/45 border border-white/10 rounded-2xl p-3">
-              <div class="flex items-center justify-between text-[11px] mb-1.5">
-                <span class="font-extrabold text-amber-300">Lv.${lvl.level} • ${lvl.title}</span>
-                <span class="font-bold text-slate-300">${appState.user.xp} / ${lvl.nextXp} XP</span>
+            <div class="bg-slate-950/50 border border-white/10 rounded-2xl p-3">
+              <div class="flex items-center justify-between text-[11px] mb-1.5 gap-2">
+                <span class="font-extrabold text-amber-300 truncate">Lv.${lvl.level} • ${lvl.title}</span>
+                <span class="font-bold text-slate-300 whitespace-nowrap">${appState.user.xp} / ${lvl.nextXp} XP</span>
               </div>
               <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: ${lvl.pct}%"></div>
               </div>
             </div>
-            <div class="bg-slate-950/45 border border-white/10 rounded-2xl p-3">
-              <div class="flex items-center justify-between text-[11px] mb-1.5">
-                <span class="font-extrabold text-emerald-300">🎯 ${escapeHtml(dailyGoalLbl)}</span>
-                <span class="font-bold text-slate-300">${dailyGoal.done} / ${dailyGoal.target} ${escapeHtml(qUnit)}</span>
+
+            <div class="bg-slate-950/50 border ${goalComplete ? 'border-emerald-400/45' : 'border-white/10'} rounded-2xl p-3">
+              <div class="flex items-center justify-between text-[11px] mb-1.5 gap-2">
+                <span class="font-extrabold text-emerald-300 truncate">
+                  ${goalComplete ? '✅' : '🎯'} ${escapeHtml(dailyGoalLbl)}
+                </span>
+                <span class="font-bold ${goalComplete ? 'text-emerald-300' : 'text-slate-300'} whitespace-nowrap">
+                  ${dailyGoal.done} / ${dailyGoal.target} ${escapeHtml(qUnit)}
+                </span>
               </div>
               <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: ${dailyGoal.pct}%"></div>
@@ -195,7 +206,7 @@ export function renderDashboard() {
         </div>
       </section>
 
-      <!-- Soft Eye-Comfort Quick Start Card (Zero Glare on Dark Mode) -->
+      <!-- Soft Eye-Comfort Quick Diagnostic Card -->
       <button onclick="startExam('${escapeHtml(quickPaperId)}')"
         class="action-tile w-full text-left bg-amber-50 dark:bg-slate-900/90 border border-amber-400/60 dark:border-amber-400/40 hover:border-amber-500 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
@@ -210,7 +221,7 @@ export function renderDashboard() {
         <div class="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-base shrink-0 shadow">▶</div>
       </button>
 
-      <!-- 6-Tile Practice Hub -->
+      <!-- 6-Tile All-in-One Practice Hub -->
       <section class="space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(t('quick_actions'))}</h2>
@@ -221,7 +232,7 @@ export function renderDashboard() {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- 1. IQ Theory Masterclasses -->
+          <!-- 1. Subject Lessons & Shortcuts -->
           <button onclick="navigateTo('theory')" class="action-tile text-left surface-card hover:border-amber-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-400/15 border border-amber-300 dark:border-amber-400/30 flex items-center justify-center text-xl shrink-0">📖</div>
@@ -282,7 +293,7 @@ export function renderDashboard() {
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
-          <!-- 5. Model Papers (Practice Exam Hall) -->
+          <!-- 5. Model Papers (Full-Screen Exam Hall) -->
           <button onclick="openModelPapersHub('ALL')" class="action-tile text-left surface-card hover:border-teal-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-teal-100 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-400/30 flex items-center justify-center text-xl shrink-0">📝</div>
@@ -308,7 +319,7 @@ export function renderDashboard() {
         </div>
       </section>
 
-      <!-- Paid PRO: Referral Card | Free: Unlock Past Papers & PRO Card -->
+      <!-- Paid PRO: Referral Card | Free: All-in-One PRO Unlock Card -->
       ${canInviteFriends() ? `
         <button onclick="openReferralModal()"
           class="action-tile w-full text-left bg-gradient-to-r from-emerald-600/15 via-teal-500/10 to-amber-500/15 dark:from-emerald-950/70 dark:via-slate-900 dark:to-amber-950/50 border border-emerald-400/40 rounded-2xl p-4 flex items-center justify-between gap-3">
@@ -320,7 +331,7 @@ export function renderDashboard() {
               ${escapeHtml(t('ref_card_sub'))}
             </p>
           </div>
-          <span class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl shadow">
+          <span class="shrink-0 whitespace-nowrap bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl shadow">
             ${escapeHtml(t('ref_card_cta'))}
           </span>
         </button>
@@ -328,7 +339,7 @@ export function renderDashboard() {
         <button onclick="navigateTo('pro')"
           class="action-tile w-full text-left bg-amber-50 dark:bg-slate-900/90 border border-amber-400/45 rounded-2xl p-4 flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-300">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-300 leading-snug">
               👑 ${escapeHtml(lbl('සියලුම Past Papers, ආදර්ශ පත්‍ර සහ PRO පාඩම් අගුළු හරින්න', 'Unlock All Past Papers, Model Papers & PRO Lessons', 'அனைத்து Past Papers, மாதிரித் தாள்கள் & PRO பாடங்களைத் திறக்கவும்'))}
             </div>
             <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
