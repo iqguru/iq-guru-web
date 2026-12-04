@@ -1,5 +1,5 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Trilingual Hero Dashboard, Daily 5-Min Challenge,
+ * IQ Guru (IQ ගුරු) — Trilingual Eye-Comfort Dashboard, Daily 5-Min Challenge,
  *                     Paid-Only Referral Card, Unique Nickname Profile,
  *                     Mistake Bank & Protected Live Supabase Theory Arena
  * File: js/dashboard-theory.js
@@ -20,6 +20,9 @@ import {
   appHooks,
   fetchTopicsCatalog,
   fetchTopicDetail,
+  fetchPastPapersCatalog,
+  getDailyGoalStats,
+  incrementDailyGoal,
   syncProfileSafeUpdate,
   addMistake,
   saveLocalMistakes,
@@ -33,9 +36,6 @@ import {
   showToast,
   openModal,
   closeModal,
-  fetchPastPapersCatalog, 
-  getDailyGoalStats, 
-  incrementDailyGoal,
   renderAppFooter
 } from './state-utils.js';
 
@@ -85,10 +85,7 @@ function getLoadedTopicObject(topicId) {
 }
 
 function getDynamicTheorySubtitle(count) {
-  const lang = getLang();
-  if (lang === 'en') return `${count} Lessons & Practice`;
-  if (lang === 'ta') return `${count} பாடங்கள் & பயிற்சிகள்`;
-  return `පාඩම් ${count} සහ පෙරහුරු`;
+  return lbl(`පාඩම් ${count} සහ පෙරහුරු`, `${count} Lessons & Practice`, `${count} பாடங்கள் & பயிற்சிகள்`);
 }
 
 export function setPracticePage(page) {
@@ -105,7 +102,7 @@ export function setTopicTierFilter(tier) {
 window.setTopicTierFilter = setTopicTierFilter;
 
 /*************************************************************************
- * 1. EYE-CATCHING TRILINGUAL DASHBOARD + PAID-ONLY REFERRAL CARD
+ * 1. EYE-COMFORT TRILINGUAL DASHBOARD + PAST PAPERS & MODEL PAPERS HUB
  *************************************************************************/
 export function renderDashboard() {
   if (!appState.pastPapersCatalogAttempted && appState.session) {
@@ -121,18 +118,20 @@ export function renderDashboard() {
   const quickPaperId = quickPaper ? quickPaper.id : 'paper_01';
   const examLabel = getExamLabel(appState.user.targetExam);
   const totalLessons = getEffectiveTopicsCatalog().length;
-  const dailyGoal = getDailyGoalStats();
-  const lang = getLang();
 
-  const pastPapersCount = (appState.pastPapersCatalog || []).filter(p => p.paperType === 'past_paper' && p.questionCount > 0).length;
-  const modelPapersCount = (appState.pastPapersCatalog || []).filter(p => p.paperType === 'model_paper' && p.questionCount > 0).length;
-  
-  const pastPaperTitle = lang === 'en' ? 'Past Exam Papers' : (lang === 'ta' ? 'கடந்தகால வினாத்தாள்கள்' : 'පසුගිය විභාග පත්‍ර');
-  const pastPaperSub = lang === 'en'
-    ? `${pastPapersCount} Papers • Study & Exam Mode`
-    : (lang === 'ta' ? `${pastPapersCount} வினாத்தாள்கள் • பயிற்சி & தேர்வு` : `පත්‍ර ${pastPapersCount} • Study & Exam ක්‍රම`);
-  const dailyGoalLbl = lang === 'en' ? 'Today\'s Study Goal' : (lang === 'ta' ? 'இன்றைய இலக்கு' : 'අද පාඩම් ඉලක්කය');
-  const qUnit = lang === 'en' ? 'Qs' : (lang === 'ta' ? 'வினா' : 'ප්‍රශ්න');
+  const catalogList = appState.pastPapersCatalog || [];
+  const pastPapersCount = catalogList.filter(p => p.paperType === 'past_paper' && p.questionCount > 0).length;
+  const modelPapersCount = catalogList.filter(p => p.paperType === 'model_paper' && p.questionCount > 0).length;
+  const dailyGoal = getDailyGoalStats();
+
+  const pastPaperTitle = lbl('පසුගිය විභාග පත්‍ර', 'Past Exam Papers', 'கடந்தகால வினாத்தாள்கள்');
+  const pastPaperSub = lbl(
+    `පත්‍ර ${pastPapersCount} • Study & Exam ක්‍රම`,
+    `${pastPapersCount} Papers • Study & Exam Mode`,
+    `${pastPapersCount} வினாத்தாள்கள் • பயிற்சி & தேர்வு`
+  );
+  const dailyGoalLbl = lbl('අද පාඩම් ඉලක්කය', "Today's Study Goal", 'இன்றைய இலக்கு');
+  const qUnit = lbl('ප්‍රශ්න', 'Qs', 'வினா');
 
   const planBadge = appState.user.plan === 'pro'
     ? `<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('pro_active'))}</span>`
@@ -188,7 +187,7 @@ export function renderDashboard() {
         </div>
       </section>
 
-      <!-- Soft Eye-Comfort Quick Start Card (Zero Glare on Dark Mode!) -->
+      <!-- Soft Eye-Comfort Quick Start Card (Zero Glare on Dark Mode) -->
       <button onclick="startExam('${escapeHtml(quickPaperId)}')"
         class="action-tile w-full text-left bg-amber-50 dark:bg-slate-900/90 border border-amber-400/60 dark:border-amber-400/40 hover:border-amber-500 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
@@ -201,7 +200,7 @@ export function renderDashboard() {
         <div class="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-base shrink-0 shadow">▶</div>
       </button>
 
-      <!-- 6-Tile Practice Hub (Now Including Past Papers & Timed Exams) -->
+      <!-- 6-Tile Practice Hub -->
       <section class="space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(t('quick_actions'))}</h2>
@@ -224,7 +223,7 @@ export function renderDashboard() {
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
-          <!-- 2. NEW: Past Exam Papers Hub -->
+          <!-- 2. Official Past Exam Papers -->
           <button onclick="openPastPapersHub('ALL')" class="action-tile text-left surface-card hover:border-indigo-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-300 dark:border-indigo-400/35 flex items-center justify-center text-xl shrink-0">📜</div>
@@ -284,7 +283,7 @@ export function renderDashboard() {
             </div>
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
-          
+
           <!-- 6. Weekly Scoreboard -->
           <button onclick="navigateTo('ranks')" class="action-tile text-left surface-card hover:border-emerald-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
@@ -323,7 +322,7 @@ export function renderDashboard() {
               👑 ${escapeHtml(lbl('සියලුම Past Papers සහ PRO පාඩම් 15 අගුළු හරින්න', 'Unlock All Past Papers & 15 PRO Lessons', 'அனைத்து Past Papers & 15 PRO பாடங்களைத் திறக்கவும்'))}
             </div>
             <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-              ${escapeHtml(lbl('SLAS • MSO • IRD • බැංකු • නීති ප්‍රවේශ සම්පූර්ණ විවරණ සමඟ', 'SLAS • MSO • IRD • Banking • Law with full shortcuts', 'SLAS • MSO • IRD • வங்கி • சட்டம் முழு விளக்கங்களுடன்'))}
+              ${escapeHtml(lbl('SLAS • MSO • සුරාබදු • පුස්තකාල • IRD සම්පූර්ණ විවරණ සමඟ', 'SLAS • MSO • Excise • Librarian • IRD with full shortcuts', 'SLAS • MSO • மதுவரி • நூலகர் • IRD முழு விளக்கங்களுடன்'))}
             </p>
           </div>
           <span class="shrink-0 whitespace-nowrap bg-amber-400 text-slate-950 text-[11px] font-extrabold px-3 py-2 rounded-xl">
@@ -578,6 +577,7 @@ export function answerDaily(selectedIdx) {
   const q = dailyQuestions[dailyIndex];
   if (!q) return;
 
+  incrementDailyGoal(1);
   if (selectedIdx === q.correct) dailyScore++;
   else addMistake(q);
 
@@ -778,18 +778,17 @@ export function renderTheoryArena() {
   const totalCount = catalog.length;
   const freeCount = catalog.filter(item => !item.isPro).length;
   const proCount = catalog.filter(item => item.isPro).length;
-  const lang = getLang();
 
-  const allLbl = lang === 'en' ? 'All' : (lang === 'ta' ? 'அனைத்தும்' : 'සියල්ල');
-  const unlockTitle = lang === 'en'
-    ? `Unlock all ${proCount} PRO Masterclasses (${proCount * 30}+ MCQs)`
-    : (lang === 'ta'
-      ? `அனைத்து ${proCount} PRO பாடங்களையும் (${proCount * 30}+ வினாக்கள்) திறக்கவும்`
-      : `ඉතිරි PRO පාඩම් ${proCount}ම (ප්‍රශ්න ${proCount * 30}+) අගුළු හරින්න`);
-  const unlockCta = lang === 'en' ? 'Upgrade →' : (lang === 'ta' ? 'PRO பெறுக →' : 'PRO ගන්න →');
+  const allLbl = lbl('සියල්ල', 'All', 'அனைத்தும்');
+  const unlockTitle = lbl(
+    `ඉතිරි PRO පාඩම් ${proCount}ම (ප්‍රශ්න ${proCount * 30}+) අගුළු හරින්න`,
+    `Unlock all ${proCount} PRO Masterclasses (${proCount * 30}+ MCQs)`,
+    `அனைத்து ${proCount} PRO பாடங்களையும் (${proCount * 30}+ வினாக்கள்) திறக்கவும்`
+  );
+  const unlockCta = lbl('PRO ගන්න →', 'Upgrade →', 'PRO பெறுக →');
 
   return `
-    <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
+    <div class="p-4 sm:p-5 pb-24 space-y-4 animate-fade-up">
       <div>
         <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('theory_title'))}</h1>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t('theory_sub'))}</p>
@@ -1056,7 +1055,7 @@ export function renderTopicDetail() {
       🔒 IQ Guru Study Notes &amp; Practice Questions are protected and cannot be printed.
     </div>
 
-    <div class="protected-study-content p-4 sm:p-5 space-y-4 animate-fade-up"
+    <div class="protected-study-content p-4 sm:p-5 pb-24 space-y-4 animate-fade-up"
       oncopy="return false" oncut="return false" oncontextmenu="return false">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -1133,7 +1132,7 @@ export function renderTopicDetail() {
             </button>
           </div>
 
-          <!-- 10-by-10 Question Set Tabs (for 20-30 Question Lessons) -->
+          <!-- 10-by-10 Question Set Tabs -->
           ${totalPages > 1 ? `
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               ${Array.from({ length: totalPages }, (_, i) => {
@@ -1203,7 +1202,6 @@ export function renderTopicDetail() {
             `;
           }).join('')}
 
-          <!-- Bottom Page Navigation for 30-Question Sets -->
           ${totalPages > 1 ? `
             <div class="flex items-center justify-between gap-2 pt-1">
               <button ${practicePage <= 1 ? 'disabled' : ''} onclick="setPracticePage(${practicePage - 1})"
@@ -1224,13 +1222,13 @@ export function renderTopicDetail() {
 }
 
 export async function handlePracticeAnswer(qId, selectedIdx) {
-  incrementDailyGoal(1);
   const topic = getLoadedTopicObject(uiState.activeTopicId);
   if (!topic || !Array.isArray(topic.practice)) return;
   const q = topic.practice.find(item => item.id === qId);
   if (!q) return;
 
   uiState.practiceAnswers[qId] = selectedIdx;
+  incrementDailyGoal(1);
 
   if (selectedIdx === q.correct) {
     const nextXp = appState.user.xp + 15;
