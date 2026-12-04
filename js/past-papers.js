@@ -328,7 +328,7 @@ function renderFullScreenExamLobby() {
               <article class="surface-card rounded-2xl p-4 flex flex-col justify-between gap-3.5 hover:border-amber-400/60 transition">
                 <div class="space-y-2">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[10px] font-extrabold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded-md">${escapeHtml(p.examCategory)} ${p.examYear}</span>
+                    <span class="text-[10px] font-extrabold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded-md">${escapeHtml(p.paperType === 'past_paper' ? `${p.examCategory} ${p.examYear}` : p.examCategory)}</span>
                     <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${subMeta.badgeCls}">${subMeta.icon} ${escapeHtml(lbl(subMeta.fullSi || subMeta.si, subMeta.fullEn || subMeta.en, subMeta.fullTa || subMeta.ta))}</span>
                     ${p.isPro
                       ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md">${locked ? '🔒 PRO' : 'PRO ✓'}</span>`
