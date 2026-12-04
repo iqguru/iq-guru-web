@@ -31,6 +31,8 @@ let readerFontLarge = false;
 const EXAM_CATS = [
   { id: 'ALL', si: 'සියල්ල', en: 'All', ta: 'அனைத்தும்' },
   { id: 'MSO', si: 'MSO', en: 'MSO', ta: 'MSO' },
+  { id: 'EXCISE', si: 'සුරාබදු', en: 'Excise', ta: 'மதுவரி' },
+  { id: 'LIBRARIAN', si: 'පුස්තකාල', en: 'Librarian', ta: 'நூலகர்' },
   { id: 'SLAS', si: 'SLAS', en: 'SLAS', ta: 'SLAS' },
   { id: 'IRD', si: 'IRD', en: 'IRD', ta: 'IRD' },
   { id: 'BANK', si: 'බැංකු', en: 'Banking', ta: 'வங்கி' },
