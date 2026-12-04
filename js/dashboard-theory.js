@@ -125,6 +125,9 @@ export function renderDashboard() {
   const dailyGoal = getDailyGoalStats();
   const lang = getLang();
 
+  const pastPapersCount = (appState.pastPapersCatalog || []).filter(p => p.paperType === 'past_paper' && p.questionCount > 0).length;
+  const modelPapersCount = (appState.pastPapersCatalog || []).filter(p => p.paperType === 'model_paper' && p.questionCount > 0).length;
+  
   const pastPaperTitle = lang === 'en' ? 'Past Exam Papers' : (lang === 'ta' ? 'கடந்தகால வினாத்தாள்கள்' : 'පසුගිය විභාග පත්‍ර');
   const pastPaperSub = lang === 'en'
     ? `${pastPapersCount} Papers • Study & Exam Mode`
@@ -271,18 +274,18 @@ export function renderDashboard() {
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
-          <!-- 5. Timed Model Exams -->
-          <button onclick="navigateTo('exams')" class="action-tile text-left surface-card hover:border-teal-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <!-- 5. Model Papers (Practice Exam Hall) -->
+          <button onclick="openModelPapersHub('ALL')" class="action-tile text-left surface-card hover:border-teal-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-2xl bg-teal-100 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-400/30 flex items-center justify-center text-xl shrink-0">⏱️</div>
+              <div class="w-11 h-11 rounded-2xl bg-teal-100 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-400/30 flex items-center justify-center text-xl shrink-0">📝</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(t('nav_exams'))}</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(lbl('කාල-සීමිත ආදර්ශ පත්‍ර', 'Timed Model Papers', 'நேர மாதிரி வினாத்தாள்கள்'))}</p>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(lbl('ආදර්ශ ප්‍රශ්න පත්‍ර', 'Model Papers', 'மாதிரி வினாத்தாள்கள்'))}</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(lbl(`පත්‍ර ${modelPapersCount} • පෙරහුරු විභාග ශාලාව`, `${modelPapersCount} Papers • Practice Exam Hall`, `${modelPapersCount} தாள்கள் • பயிற்சித் தேர்வு`))}</p>
               </div>
             </div>
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
-
+          
           <!-- 6. Weekly Scoreboard -->
           <button onclick="navigateTo('ranks')" class="action-tile text-left surface-card hover:border-emerald-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
