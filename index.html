@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IQ Guru (IQ ගුරු) | Sri Lanka Government Competitive Exam IQ Platform</title>
 
+  <meta name="color-scheme" content="dark light" />
+  
   <!-- PWA Manifest & Mobile Web App Meta -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -140,10 +142,6 @@
     <div class="absolute w-40 h-40 rounded-full bg-amber-400/20 blur-2xl animate-pulse"></div>
     <!-- Rotating dashed golden orbital ring -->
     <div class="w-32 h-32 rounded-full border-2 border-dashed border-amber-400/60 iq-spin-slow flex items-center justify-center"></div>
-    <!-- Glowing new logo -->
-  <img src="assets/logo.png" alt="IQ Guru"
-      class="absolute w-24 h-24 rounded-full object-cover ring-2 ring-amber-300 shadow-[0_0_30px_rgba(245,197,66,0.45)]" />
-  </div>
 
   <div class="mt-6 text-center space-y-1">
     <h1 class="text-xl font-extrabold tracking-wide text-amber-300">IQ GURU <span class="text-white">• IQ ගුරු</span></h1>
@@ -181,26 +179,19 @@
 
     <!-- Sticky Top Header -->
     <header id="app-header" class="sticky top-0 z-40 bg-white/95 dark:bg-midnight-900/95 backdrop-blur-md border-b border-slate-200 dark:border-gold-400/20 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5">
-      <button onclick="handleBrandClick()" aria-label="IQ Guru Home" class="flex items-center gap-2 text-left group focus:outline-none min-w-0">
-        <div class="w-9 h-9 rounded-full bg-midnight-900 border border-gold-400/80 flex items-center justify-center gold-glow shrink-0 group-hover:scale-105 transition">
-          <svg class="w-6 h-6" viewBox="0 0 64 64" fill="none" role="img" aria-label="IQ Guru Emblem">
-            <circle cx="32" cy="32" r="29" stroke="#F5C542" stroke-width="2" stroke-dasharray="4 2"/>
-            <path d="M16 44C21 41 27 41 32 45C37 41 43 41 48 44V35C43 32 37 32 32 36C27 32 21 32 16 35V44Z" fill="#F5C542"/>
-            <path d="M32 36V45" stroke="#0B132B" stroke-width="2"/>
-            <path d="M24 25C24 20.5 27.5 17 32 17C36.5 17 40 20.5 40 25C40 28.2 38 30.8 35.2 31.8C34.3 32.1 33.5 32.8 33.5 33.8H30.5C30.5 32.8 29.7 32.1 28.8 31.8C26 30.8 24 28.2 24 25Z" fill="#38BDF8"/>
-            <path d="M32 10L33.2 12.8L36 13L33.8 14.8L34.5 17.5L32 16L29.5 17.5L30.2 14.8L28 13L30.8 12.8L32 10Z" fill="#F5C542"/>
-          </svg>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5 leading-none">
-            <span class="font-extrabold text-sm tracking-wide text-midnight-900 dark:text-gold-400">IQ GURU</span>
-            <span class="hidden sm:inline text-[11px] font-bold text-slate-500 dark:text-slate-300">IQ ගුරු</span>
-          </div>
-          <div id="header-sub-badge" class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
-            <span>● Live Platform</span>
-          </div>
-        </div>
-      </button>
+      <button onclick="handleBrandClick()" class="flex items-center gap-2.5 text-left min-w-0">
+  <img src="assets/logo.png" alt="IQ Guru"
+    class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-amber-400/80 shadow-md shrink-0" />
+  <div class="min-w-0">
+    <div class="flex items-center gap-1.5 leading-none">
+      <span class="text-sm sm:text-base font-extrabold tracking-tight text-amber-400">IQ GURU</span>
+      <span class="text-xs font-bold text-slate-300 hidden xs:inline">IQ ගුරු</span>
+    </div>
+    <div id="header-sub-badge" class="text-[10px] sm:text-[11px] font-semibold text-emerald-400 truncate mt-0.5">
+      Live Platform
+    </div>
+  </div>
+</button>
 
       <!-- Right Controls: Language, Theme, XP, Admin, Logout -->
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
