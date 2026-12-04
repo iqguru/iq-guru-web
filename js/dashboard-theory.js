@@ -44,18 +44,13 @@ let dailyQuestions = [];
 let dailyIndex = 0;
 let dailyScore = 0;
 let dailyRemainingSec = 300; // 5 minutes
+let dailyAnsweringLock = false;
 
 let practicePage = 1;
 const PRACTICE_PER_PAGE = 10;
-let topicTierFilter = 'all'; // 'all' | 'free' | 'pro'
-
-let topicSubjectFilter = 'all'; // 'all' | 'iq' | 'gk' | 'language' | 'special'
-
-export function setTopicSubjectFilter(sub) {
-  topicSubjectFilter = ['all', 'iq', 'gk', 'language', 'special'].includes(sub) ? sub : 'all';
-  appHooks.renderApp();
-}
-window.setTopicSubjectFilter = setTopicSubjectFilter;
+let topicTierFilter = 'all';     // 'all' | 'free' | 'pro'
+let topicSubjectFilter = 'all';  // 'all' | 'iq' | 'gk' | 'language' | 'special'
+let theoryFontLarge = false;
 
 function lbl(si, en, ta) {
   const l = getLang();
@@ -76,6 +71,7 @@ function getEffectiveTopicsCatalog() {
   return IQ_TOPICS.map((item, idx) => ({
     id: item.id,
     sortOrder: idx + 1,
+    subject: item.subject || 'iq',
     icon: item.icon,
     isPro: item.isPro,
     title: item.title,
@@ -109,14 +105,43 @@ export function setTopicTierFilter(tier) {
 }
 window.setTopicTierFilter = setTopicTierFilter;
 
+export function setTopicSubjectFilter(sub) {
+  topicSubjectFilter = ['all', 'iq', 'gk', 'language', 'special'].includes(sub) ? sub : 'all';
+  appHooks.renderApp();
+}
+window.setTopicSubjectFilter = setTopicSubjectFilter;
+
+export function resetTopicFilters() {
+  topicTierFilter = 'all';
+  topicSubjectFilter = 'all';
+  uiState.topicSearchQuery = '';
+  appHooks.renderApp();
+}
+window.resetTopicFilters = resetTopicFilters;
+
+export function toggleTheoryFont() {
+  const prevY = window.scrollY;
+  theoryFontLarge = !theoryFontLarge;
+  appHooks.renderApp();
+  window.scrollTo(0, prevY);
+}
+window.toggleTheoryFont = toggleTheoryFont;
+
 /*************************************************************************
  * 1. EYE-COMFORT TRILINGUAL DASHBOARD + PAST PAPERS & MODEL PAPERS HUB
  *************************************************************************/
 export function renderDashboard() {
-  if (!appState.pastPapersCatalogAttempted && appState.session) {
-    fetchPastPapersCatalog().then(() => {
-      if (appState.pastPapersCatalog.length > 0) appHooks.renderApp();
-    });
+  if (appState.session) {
+    if (!appState.pastPapersCatalogAttempted) {
+      fetchPastPapersCatalog().then(() => {
+        if (appState.pastPapersCatalog.length > 0) appHooks.renderApp();
+      });
+    }
+    if (!appState.topicsCatalogAttempted) {
+      fetchTopicsCatalog().then(() => {
+        if (appState.topicsLoadedFromDb) appHooks.renderApp();
+      });
+    }
   }
 
   const lvl = getLevelInfo(appState.user.xp);
@@ -168,7 +193,7 @@ export function renderDashboard() {
             </div>
           </div>
 
-          <!-- Full-Width Friendly Target Exam Selector Pill (No Awkward Mobile Clip) -->
+          <!-- Full-Width Friendly Target Exam Selector Pill -->
           <div>
             <button onclick="openEditProfileModal()"
               class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-amber-400/35 rounded-full px-3 py-1 text-[11px] font-bold text-amber-200 transition max-w-full">
@@ -436,9 +461,8 @@ export function openProgressModal() {
  * 3. CLEAN PROFILE & TARGET EXAM EDIT MODAL (UNIQUE NICKNAME GUARD)
  *************************************************************************/
 export function openEditProfileModal() {
-  const currentExam = EXAM_OPTIONS.includes(appState.user.targetExam)
-    ? appState.user.targetExam
-    : 'General IQ';
+  const normalizedExam = String(appState.user.targetExam || 'General IQ').replace(/\s*2026\s*/g, '').trim();
+  const currentExam = EXAM_OPTIONS.includes(normalizedExam) ? normalizedExam : 'General IQ';
 
   openModal(`
     <div class="p-5 space-y-3.5">
@@ -531,6 +555,7 @@ export function openDailyChallengeModal() {
   dailyIndex = 0;
   dailyScore = 0;
   dailyRemainingSec = 300; // 5 minutes
+  dailyAnsweringLock = false;
 
   renderDailyStep();
 
@@ -556,6 +581,7 @@ export function openDailyChallengeModal() {
 function renderDailyStep() {
   const q = dailyQuestions[dailyIndex];
   if (!q) return;
+  dailyAnsweringLock = false;
 
   const pct = Math.round(((dailyIndex + 1) / dailyQuestions.length) * 100);
 
@@ -595,8 +621,10 @@ function renderDailyStep() {
 }
 
 export function answerDaily(selectedIdx) {
+  if (dailyAnsweringLock) return;
   const q = dailyQuestions[dailyIndex];
   if (!q) return;
+  dailyAnsweringLock = true;
 
   incrementDailyGoal(1);
   if (selectedIdx === q.correct) dailyScore++;
@@ -774,6 +802,7 @@ export async function retryMistake(globalIdx, chosenIdx) {
     const res = await syncProfileSafeUpdate({ xp_points: nextXp });
     if (res.ok) {
       appState.user.xp = nextXp;
+      appHooks.updateHeaderUI();
     }
 
     showToast(t('mistake_cleared'), 'success');
@@ -785,7 +814,7 @@ export async function retryMistake(globalIdx, chosenIdx) {
 }
 
 /*************************************************************************
- * 6. LIVE SUPABASE TRILINGUAL IQ THEORY & PROTECTED PRACTICE ARENA
+ * 6. LIVE SUPABASE TRILINGUAL SUBJECT THEORY & PROTECTED PRACTICE ARENA
  *************************************************************************/
 export function renderTheoryArena() {
   if (!appState.topicsCatalogAttempted && appState.session) {
@@ -802,14 +831,14 @@ export function renderTheoryArena() {
 
   const allLbl = lbl('සියල්ල', 'All', 'அனைத்தும்');
   const unlockTitle = lbl(
-  'සියලුම PRO පාඩම්, Past Papers සහ ආදර්ශ පත්‍ර අගුළු හරින්න',
-  'Unlock all PRO Masterclasses, Past Papers & Model Papers',
-  'அனைத்து PRO பாடங்கள், Past Papers & மாதிரித் தாள்களைத் திறக்கவும்'
-);
+    'සියලුම PRO පාඩම්, Past Papers සහ ආදර්ශ පත්‍ර අගුළු හරින්න',
+    'Unlock all PRO Masterclasses, Past Papers & Model Papers',
+    'அனைத்து PRO பாடங்கள், Past Papers & மாதிரித் தாள்களைத் திறக்கவும்'
+  );
   const unlockCta = lbl('PRO ගන්න →', 'Upgrade →', 'PRO பெறுக →');
 
   return `
-    <div class="p-4 sm:p-5 pb-24 space-y-4 animate-fade-up">
+    <div class="p-4 sm:p-5 pb-32 space-y-4 animate-fade-up">
       <div>
         <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">📖 ${escapeHtml(lbl('විෂය පාඩම් & පෙරහුරු', 'Subject Lessons & Practice', 'பாடங்கள் & பயிற்சிகள்'))}</h1>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t('theory_sub'))}</p>
@@ -823,44 +852,48 @@ export function renderTheoryArena() {
           class="w-full bg-white dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 dark:focus:border-gold-400 rounded-2xl pl-10 pr-4 py-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none shadow-sm" />
       </div>
 
-      <!-- Tier Filter Chips -->
-      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <button onclick="setTopicTierFilter('all')"
-          class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${topicTierFilter === 'all' ? 'gold-gradient text-midnight-950 border-gold-400 shadow-sm' : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-amber-400'}">
-          ${escapeHtml(allLbl)} (${totalCount})
-        </button>
-        <button onclick="setTopicTierFilter('free')"
-          class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${topicTierFilter === 'free' ? 'bg-emerald-500 text-white border-emerald-400 shadow-sm' : 'surface-subtle text-emerald-700 dark:text-emerald-300 hover:border-emerald-400'}">
-          FREE (${freeCount})
-        </button>
-        <button onclick="setTopicTierFilter('pro')"
-          class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${topicTierFilter === 'pro' ? 'bg-amber-500 text-midnight-950 border-amber-400 shadow-sm' : 'surface-subtle text-amber-700 dark:text-gold-300 hover:border-amber-400'}">
-          👑 PRO (${proCount})
-        </button>
-      </div>
+      <!-- Wrapped Tier & Subject Filter Panel (All Chips Always Visible) -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="setTopicTierFilter('all')"
+            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${topicTierFilter === 'all' ? 'gold-gradient text-midnight-950 border-gold-400 shadow-sm' : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-amber-400'}">
+            ${escapeHtml(allLbl)} (${totalCount})
+          </button>
+          <button onclick="setTopicTierFilter('free')"
+            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${topicTierFilter === 'free' ? 'bg-emerald-500 text-white border-emerald-400 shadow-sm' : 'surface-subtle text-emerald-700 dark:text-emerald-300 hover:border-emerald-400'}">
+            FREE (${freeCount})
+          </button>
+          <button onclick="setTopicTierFilter('pro')"
+            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${topicTierFilter === 'pro' ? 'bg-amber-500 text-midnight-950 border-amber-400 shadow-sm' : 'surface-subtle text-amber-700 dark:text-gold-300 hover:border-amber-400'}">
+            👑 PRO (${proCount})
+          </button>
+        </div>
 
-      <!-- Subject Filter Tabs -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        ${[
-          { id: 'all', icon: '📚', si: 'සියල්ල', en: 'All', ta: 'அனைத்தும்' },
-          { id: 'iq', icon: '🧠', si: 'IQ', en: 'IQ', ta: 'IQ' },
-          { id: 'gk', icon: '🌍', si: 'සාමාන්‍ය දැනීම', en: 'GK', ta: 'பொது அறிவு' },
-          { id: 'language', icon: '✍️', si: 'භාෂාව', en: 'Language', ta: 'மொழி' },
-          { id: 'special', icon: '🏛️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு' }
-        ].map(s => {
-          const cnt = s.id === 'all'
-            ? catalog.length
-            : catalog.filter(item => (item.subject || 'iq') === s.id).length;
-          const active = topicSubjectFilter === s.id;
-          return `
-            <button onclick="setTopicSubjectFilter('${s.id}')"
-              class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${active
-                ? 'bg-sky-500 text-slate-950 border-sky-400 shadow-sm'
-                : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-sky-400'}">
-              ${s.icon} ${escapeHtml(lbl(s.si, s.en, s.ta))} (${cnt})
-            </button>
-          `;
-        }).join('')}
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${[
+            { id: 'all', icon: '📚', si: 'සියල්ල', en: 'All', ta: 'அனைத்தும்' },
+            { id: 'iq', icon: '🧠', si: 'IQ', en: 'IQ', ta: 'IQ' },
+            { id: 'gk', icon: '🌍', si: 'සාමාන්‍ය දැනීම', en: 'GK', ta: 'பொது அறிவு' },
+            { id: 'language', icon: '✍️', si: 'භාෂාව', en: 'Language', ta: 'மொழி' },
+            { id: 'special', icon: '🏛️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு' }
+          ].map(s => {
+            const cnt = s.id === 'all'
+              ? catalog.length
+              : catalog.filter(item => (item.subject || 'iq') === s.id).length;
+            const active = topicSubjectFilter === s.id;
+            const isEmpty = cnt === 0 && s.id !== 'all';
+            return `
+              <button onclick="setTopicSubjectFilter('${s.id}')"
+                class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${active
+                  ? 'bg-sky-500 text-slate-950 border-sky-400 shadow-sm'
+                  : isEmpty
+                    ? 'bg-slate-100/50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 hover:border-slate-400'
+                    : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-sky-400'}">
+                ${s.icon} ${escapeHtml(lbl(s.si, s.en, s.ta))} (${cnt})
+              </button>
+            `;
+          }).join('')}
+        </div>
       </div>
 
       ${!isPro && proCount > 0 ? `
@@ -917,10 +950,18 @@ function renderFilteredTopicCards() {
   });
 
   if (filtered.length === 0) {
+    const isEmptySubject = !q && topicSubjectFilter !== 'all';
+    const msg = isEmptySubject
+      ? lbl('මෙම විෂය කාණ්ඩය සඳහා පාඩම් ළඟදීම එක් කෙරේ.', 'Lessons for this subject are coming soon.', 'இந்தப் பாடத்திற்கான குறிப்புகள் விரைவில் இணைக்கப்படும்.')
+      : t('no_results');
     return `
-      <div class="sm:col-span-2 surface-subtle rounded-2xl p-6 text-center">
-        <div class="text-2xl mb-1">🔎</div>
-        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">${escapeHtml(t('no_results'))}</p>
+      <div class="sm:col-span-2 surface-subtle rounded-2xl p-6 text-center space-y-2.5">
+        <div class="text-2xl">${isEmptySubject ? '📚' : '🔎'}</div>
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-300">${escapeHtml(msg)}</p>
+        <button onclick="resetTopicFilters()"
+          class="px-4 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-800 dark:text-amber-300 text-xs font-extrabold">
+          ${escapeHtml(lbl('සියලු පාඩම් පෙන්වන්න', 'Show All Lessons', 'அனைத்துப் பாடங்களையும் காட்டு'))}
+        </button>
       </div>
     `;
   }
@@ -1029,6 +1070,7 @@ export function resetTopicPractice(topicId) {
 
 function renderTheoryPointsHtml(points) {
   if (!Array.isArray(points) || points.length === 0) return '';
+  const bodyCls = theoryFontLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
   return `
     <ul class="space-y-2 pt-1">
       ${points.map(pt => {
@@ -1039,7 +1081,7 @@ function renderTheoryPointsHtml(points) {
         return `
           <li class="bg-slate-50 dark:bg-midnight-950/70 border border-slate-200/80 dark:border-slate-700/60 rounded-xl px-3 py-2.5 flex items-start gap-2.5">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-gold-400 mt-2 shrink-0"></span>
-            <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 space-y-1">
+            <div class="${bodyCls} text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 space-y-1">
               <div>
                 ${label ? `<strong class="text-slate-900 dark:text-white">${escapeHtml(label)}:</strong> ` : ''}
                 <span>${escapeHtml(text)}</span>
@@ -1058,11 +1100,12 @@ function renderTheoryPointsHtml(points) {
 }
 
 function renderWorkedStepsHtml(steps) {
+  const stepCls = theoryFontLarge ? 'text-sm' : 'text-xs';
   if (Array.isArray(steps) && steps.length > 0) {
     return `
       <ol class="space-y-1.5 pt-1">
         ${steps.map((st, idx) => `
-          <li class="flex items-start gap-2 text-xs text-emerald-950 dark:text-emerald-100 leading-relaxed">
+          <li class="flex items-start gap-2 ${stepCls} text-emerald-950 dark:text-emerald-100 leading-relaxed">
             <span class="w-5 h-5 rounded-full bg-emerald-600/20 border border-emerald-500/40 text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px] flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
             <span>${escapeHtml(pick(st))}</span>
           </li>
@@ -1070,7 +1113,56 @@ function renderWorkedStepsHtml(steps) {
       </ol>
     `;
   }
-  return `<p class="text-xs text-emerald-900 dark:text-emerald-100 leading-relaxed">${escapeHtml(pick(steps))}</p>`;
+  return `<p class="${stepCls} text-emerald-900 dark:text-emerald-100 leading-relaxed">${escapeHtml(pick(steps))}</p>`;
+}
+
+function renderSinglePracticeCard(q, globalNum) {
+  const chosen = uiState.practiceAnswers[q.id];
+  const answered = chosen !== undefined;
+  const qTextCls = theoryFontLarge ? 'text-base' : 'text-sm';
+  const optCls = theoryFontLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
+
+  return `
+    <article id="tp-card-${escapeHtml(q.id)}" class="surface-card rounded-2xl p-4">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[11px] font-extrabold text-amber-700 dark:text-gold-400 shrink-0">#${globalNum}</span>
+          ${q.topic ? `<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">${escapeHtml(pick(q.topic))}</span>` : ''}
+        </div>
+        <button onclick="reportQuestionIssue('${escapeHtml(q.id)}')" class="no-print text-[10px] font-semibold text-slate-400 hover:text-red-500 transition shrink-0">
+          ${escapeHtml(t('report_q_btn'))}
+        </button>
+      </div>
+      <h2 class="${qTextCls} font-bold text-slate-900 dark:text-white leading-relaxed mb-3">${escapeHtml(pick(q.q))}</h2>
+      ${q.diagram_svg ? `
+        <div class="mb-3 flex justify-center bg-slate-50 dark:bg-midnight-950/80 border border-slate-200 dark:border-slate-700/70 rounded-xl p-2.5 overflow-x-auto">
+          ${q.diagram_svg}
+        </div>
+      ` : ''}
+      <div class="space-y-2">
+        ${q.options.map((opt, oIdx) => {
+          let cls = 'bg-slate-50 dark:bg-midnight-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-500';
+          if (answered) {
+            if (oIdx === q.correct) cls = 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold';
+            else if (oIdx === chosen) cls = 'bg-red-50 dark:bg-red-950/80 border-red-500 text-red-900 dark:text-red-200';
+            else cls = 'bg-slate-50/50 dark:bg-midnight-950/40 border-slate-200 dark:border-slate-800 text-slate-400';
+          }
+          return `
+            <button type="button" ${answered ? 'disabled' : ''} onclick="handlePracticeAnswer('${escapeHtml(q.id)}', ${oIdx})"
+              class="w-full text-left border rounded-xl px-3.5 py-2.5 ${optCls} transition flex items-center justify-between ${cls}">
+              <span><strong class="mr-2">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${escapeHtml(pick(opt))}</span>
+              ${answered && oIdx === q.correct ? '<span>✅</span>' : (answered && oIdx === chosen ? '<span>❌</span>' : '')}
+            </button>
+          `;
+        }).join('')}
+      </div>
+      ${answered ? `
+        <div class="mt-3 p-3 rounded-xl bg-sky-50 dark:bg-midnight-950/80 border border-sky-300 dark:border-sky-500/30 text-xs text-slate-800 dark:text-sky-100 leading-relaxed">
+          <strong class="text-amber-700 dark:text-gold-400">${escapeHtml(t('shortcut_label'))}</strong> ${escapeHtml(pick(q.explanation))}
+        </div>
+      ` : ''}
+    </article>
+  `;
 }
 
 export function renderTopicDetail() {
@@ -1095,13 +1187,14 @@ export function renderTopicDetail() {
   const locTitle = pick(topic.title);
   const locSub = pick(topic.subtitle);
   const locUpdated = pick(topic.updated);
+  const bodyCls = theoryFontLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
 
   return `
     <div class="print-blocked-notice">
       🔒 IQ Guru Study Notes &amp; Practice Questions are protected and cannot be printed.
     </div>
 
-    <div class="protected-study-content p-4 sm:p-5 pb-24 space-y-4 animate-fade-up"
+    <div class="protected-study-content p-4 sm:p-5 pb-32 space-y-4 animate-fade-up"
       oncopy="return false" oncut="return false" oncontextmenu="return false">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -1112,6 +1205,10 @@ export function renderTopicDetail() {
             <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(locSub)} • ${escapeHtml(locUpdated)}</p>
           </div>
         </div>
+        <button onclick="toggleTheoryFont()" title="Text Size"
+          class="no-print px-2.5 py-1.5 rounded-xl surface-subtle text-xs font-extrabold text-slate-700 dark:text-slate-200 shrink-0">
+          ${theoryFontLarge ? 'A-' : 'A+'}
+        </button>
       </div>
 
       <div class="grid grid-cols-2 gap-1.5 bg-slate-200 dark:bg-midnight-950 p-1 rounded-2xl no-print">
@@ -1128,7 +1225,7 @@ export function renderTopicDetail() {
           ${theoryItems.map(item => `
             <article class="surface-card rounded-2xl p-4 space-y-2.5">
               <h2 class="text-sm font-extrabold text-amber-700 dark:text-gold-400">${escapeHtml(pick(item.title))}</h2>
-              ${item.desc ? `<p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(pick(item.desc))}</p>` : ''}
+              ${item.desc ? `<p class="${bodyCls} text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(pick(item.desc))}</p>` : ''}
               ${renderTheoryPointsHtml(item.points)}
               ${item.formula ? `
                 <div class="bg-amber-50 dark:bg-midnight-950 border border-amber-300/70 dark:border-gold-400/30 rounded-xl px-3 py-2 text-xs font-mono font-bold text-amber-900 dark:text-gold-300 overflow-x-auto">
@@ -1170,7 +1267,7 @@ export function renderTopicDetail() {
           <!-- Progress & Reset Bar -->
           <div class="no-print flex items-center justify-between gap-2 surface-subtle rounded-2xl px-3.5 py-2.5">
             <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
-              ${escapeHtml(t('answered_label'))}: <strong class="text-amber-700 dark:text-gold-400">${answeredInTopic}/${totalQ}</strong>
+              ${escapeHtml(t('answered_label'))}: <strong id="tp-answered-count" class="text-amber-700 dark:text-gold-400">${answeredInTopic}/${totalQ}</strong>
             </span>
             <button onclick="resetTopicPractice('${escapeHtml(topic.id)}')"
               class="inline-flex items-center gap-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-gold-400/15 dark:hover:bg-gold-400/25 border border-amber-300 dark:border-gold-400/40 text-amber-900 dark:text-gold-300 text-xs font-extrabold px-3 py-1.5 rounded-xl transition">
@@ -1180,7 +1277,7 @@ export function renderTopicDetail() {
 
           <!-- 10-by-10 Question Set Tabs -->
           ${totalPages > 1 ? `
-            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div class="flex flex-wrap gap-1.5 pb-0.5">
               ${Array.from({ length: totalPages }, (_, i) => {
                 const pNum = i + 1;
                 const from = i * PRACTICE_PER_PAGE + 1;
@@ -1191,7 +1288,7 @@ export function renderTopicDetail() {
                 const isActive = practicePage === pNum;
                 return `
                   <button onclick="setPracticePage(${pNum})"
-                    class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${isActive
+                    class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${isActive
                       ? 'gold-gradient text-midnight-950 border-gold-400 shadow-sm'
                       : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-amber-400'}">
                     Q ${from}–${to} ${isComplete ? '✓' : (doneCnt > 0 ? `(${doneCnt})` : '')}
@@ -1201,52 +1298,7 @@ export function renderTopicDetail() {
             </div>
           ` : ''}
 
-          ${pageQuestions.map((q, localIdx) => {
-            const globalNum = startIdx + localIdx + 1;
-            const chosen = uiState.practiceAnswers[q.id];
-            const answered = chosen !== undefined;
-            return `
-              <article class="surface-card rounded-2xl p-4">
-                <div class="flex items-center justify-between gap-2 mb-1.5">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-[11px] font-extrabold text-amber-700 dark:text-gold-400 shrink-0">#${globalNum}</span>
-                    ${q.topic ? `<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">${escapeHtml(pick(q.topic))}</span>` : ''}
-                  </div>
-                  <button onclick="reportQuestionIssue('${escapeHtml(q.id)}')" class="no-print text-[10px] font-semibold text-slate-400 hover:text-red-500 transition shrink-0">
-                    ${escapeHtml(t('report_q_btn'))}
-                  </button>
-                </div>
-                <h2 class="text-sm font-bold text-slate-900 dark:text-white leading-relaxed mb-3">${escapeHtml(pick(q.q))}</h2>
-                ${q.diagram_svg ? `
-                  <div class="mb-3 flex justify-center bg-slate-50 dark:bg-midnight-950/80 border border-slate-200 dark:border-slate-700/70 rounded-xl p-2.5 overflow-x-auto">
-                    ${q.diagram_svg}
-                  </div>
-                ` : ''}
-                <div class="space-y-2">
-                  ${q.options.map((opt, oIdx) => {
-                    let cls = 'bg-slate-50 dark:bg-midnight-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-500';
-                    if (answered) {
-                      if (oIdx === q.correct) cls = 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold';
-                      else if (oIdx === chosen) cls = 'bg-red-50 dark:bg-red-950/80 border-red-500 text-red-900 dark:text-red-200';
-                      else cls = 'bg-slate-50/50 dark:bg-midnight-950/40 border-slate-200 dark:border-slate-800 text-slate-400';
-                    }
-                    return `
-                      <button ${answered ? 'disabled' : ''} onclick="handlePracticeAnswer('${escapeHtml(q.id)}', ${oIdx})"
-                        class="w-full text-left border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm transition flex items-center justify-between ${cls}">
-                        <span><strong class="mr-2">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${escapeHtml(pick(opt))}</span>
-                        ${answered && oIdx === q.correct ? '<span>✅</span>' : (answered && oIdx === chosen ? '<span>❌</span>' : '')}
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-                ${answered ? `
-                  <div class="mt-3 p-3 rounded-xl bg-sky-50 dark:bg-midnight-950/80 border border-sky-300 dark:border-sky-500/30 text-xs text-slate-800 dark:text-sky-100 leading-relaxed">
-                    <strong class="text-amber-700 dark:text-gold-400">${escapeHtml(t('shortcut_label'))}</strong> ${escapeHtml(pick(q.explanation))}
-                  </div>
-                ` : ''}
-              </article>
-            `;
-          }).join('')}
+          ${pageQuestions.map((q, localIdx) => renderSinglePracticeCard(q, startIdx + localIdx + 1)).join('')}
 
           ${totalPages > 1 ? `
             <div class="flex items-center justify-between gap-2 pt-1">
@@ -1268,26 +1320,44 @@ export function renderTopicDetail() {
 }
 
 export async function handlePracticeAnswer(qId, selectedIdx) {
+  if (uiState.practiceAnswers[qId] !== undefined) return; // Prevent double-click XP exploits
+
   const topic = getLoadedTopicObject(uiState.activeTopicId);
   if (!topic || !Array.isArray(topic.practice)) return;
-  const q = topic.practice.find(item => item.id === qId);
-  if (!q) return;
+  const qIdx = topic.practice.findIndex(item => item.id === qId);
+  if (qIdx === -1) return;
+  const q = topic.practice[qIdx];
 
+  // Instant UI state update (0ms lag, zero scroll jump)
   uiState.practiceAnswers[qId] = selectedIdx;
   incrementDailyGoal(1);
 
+  const cardEl = document.getElementById(`tp-card-${qId}`);
+  if (cardEl) {
+    cardEl.outerHTML = renderSinglePracticeCard(q, qIdx + 1);
+    const totalQ = topic.practice.length;
+    const answeredInTopic = topic.practice.filter(item => uiState.practiceAnswers[item.id] !== undefined).length;
+    const countEl = document.getElementById('tp-answered-count');
+    if (countEl) countEl.textContent = `${answeredInTopic}/${totalQ}`;
+  } else {
+    const prevY = window.scrollY;
+    appHooks.renderApp();
+    window.scrollTo(0, prevY);
+  }
+
+  // Sync XP / Mistakes in background
   if (selectedIdx === q.correct) {
     const nextXp = appState.user.xp + 15;
+    showToast(t('correct_xp_toast'), 'success', 2000);
     const res = await syncProfileSafeUpdate({ xp_points: nextXp });
     if (res.ok) {
       appState.user.xp = nextXp;
-      showToast(t('correct_xp_toast'), 'success', 2000);
+      appHooks.updateHeaderUI();
     }
   } else {
     addMistake(q);
     showToast(t('wrong_mistake_toast'), 'error', 2400);
   }
-  appHooks.renderApp();
 }
 
 export function promptProUpgrade(itemName) {
