@@ -152,32 +152,34 @@ export function resetSessionState() {
 /*************************************************************************
  * 2. LIVE DATABASE IQ TOPICS CATALOG & SERVER-GATED DETAIL LOADER
  *************************************************************************/
-export async function fetchTopicsCatalog() {
-  if (!appState.session) return;
+export async function fetchTopicsCatalog(force = false) {
+  if (!appState.session) return appState.topicsCatalog;
+  if (appState.topicsCatalogAttempted && !force && appState.topicsLoadedFromDb) {
+    return appState.topicsCatalog;
+  }
   appState.topicsCatalogAttempted = true;
   try {
-    const { data, error } = await sb.rpc('get_iq_topics_catalog');
-    if (error) {
-      console.error('Topics catalog RPC error:', error);
-      return;
-    }
+    const { data, error } = await sb.rpc('get_topics_catalog_v2');
+    if (error) throw error;
     if (Array.isArray(data) && data.length > 0) {
       appState.topicsCatalog = data.map(row => ({
         id: row.id,
-        sortOrder: row.sort_order,
+        sortOrder: Number(row.sort_order) || 0,
+        subject: row.subject || 'iq',
         icon: row.icon || '📘',
         isPro: Boolean(row.is_pro),
-        title: row.title_json,
-        subtitle: row.subtitle_json,
+        title: row.title_json || {},
+        subtitle: row.subtitle_json || {},
         keywords: row.keywords || '',
-        updated: row.updated_json,
+        updated: row.updated_json || {},
         practiceCount: Number(row.practice_count) || 0
       }));
       appState.topicsLoadedFromDb = true;
     }
-  } catch (e) {
-    console.error('Topics catalog load skipped:', e);
+  } catch (err) {
+    console.error('fetchTopicsCatalog error:', err);
   }
+  return appState.topicsCatalog;
 }
 
 export async function fetchPastPapersCatalog(force = false) {
@@ -194,6 +196,7 @@ export async function fetchPastPapersCatalog(force = false) {
       examCategory: row.exam_category,
       examYear: row.exam_year,
       paperType: row.paper_type,
+      subject: row.subject || 'iq',
       sortOrder: row.sort_order,
       isPro: Boolean(row.is_pro),
       durationMin: Number(row.duration_min) || 30,
