@@ -44,6 +44,7 @@ let dailyRemainingSec = 300; // 5 minutes
 
 let practicePage = 1;
 const PRACTICE_PER_PAGE = 10;
+let topicTierFilter = 'all'; // 'all' | 'free' | 'pro'
 
 function formatDailyTimer(sec) {
   const safe = Math.max(0, sec);
@@ -88,6 +89,12 @@ export function setPracticePage(page) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 window.setPracticePage = setPracticePage;
+
+export function setTopicTierFilter(tier) {
+  topicTierFilter = ['all', 'free', 'pro'].includes(tier) ? tier : 'all';
+  appHooks.renderApp();
+}
+window.setTopicTierFilter = setTopicTierFilter;
 
 /*************************************************************************
  * 1. EYE-CATCHING TRILINGUAL DASHBOARD + PAID-ONLY REFERRAL CARD
@@ -689,6 +696,21 @@ export function renderTheoryArena() {
     });
   }
 
+  const catalog = getEffectiveTopicsCatalog();
+  const isPro = appState.user.plan === 'pro';
+  const totalCount = catalog.length;
+  const freeCount = catalog.filter(item => !item.isPro).length;
+  const proCount = catalog.filter(item => item.isPro).length;
+  const lang = getLang();
+
+  const allLbl = lang === 'en' ? 'All' : (lang === 'ta' ? 'அனைத்தும்' : 'සියල්ල');
+  const unlockTitle = lang === 'en'
+    ? `Unlock all ${proCount} PRO Masterclasses (${proCount * 30}+ MCQs)`
+    : (lang === 'ta'
+      ? `அனைத்து ${proCount} PRO பாடங்களையும் (${proCount * 30}+ வினாக்கள்) திறக்கவும்`
+      : `ඉතිරි PRO පාඩම් ${proCount}ම (ප්‍රශ්න ${proCount * 30}+) අගුළු හරින්න`);
+  const unlockCta = lang === 'en' ? 'Upgrade →' : (lang === 'ta' ? 'PRO பெறுக →' : 'PRO ගන්න →');
+
   return `
     <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
       <div>
@@ -703,6 +725,35 @@ export function renderTheoryArena() {
           placeholder="${escapeHtml(t('search_placeholder'))}"
           class="w-full bg-white dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 dark:focus:border-gold-400 rounded-2xl pl-10 pr-4 py-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none shadow-sm" />
       </div>
+
+      <!-- Tier Filter Chips -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <button onclick="setTopicTierFilter('all')"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${topicTierFilter === 'all' ? 'gold-gradient text-midnight-950 border-gold-400 shadow-sm' : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-amber-400'}">
+          ${escapeHtml(allLbl)} (${totalCount})
+        </button>
+        <button onclick="setTopicTierFilter('free')"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${topicTierFilter === 'free' ? 'bg-emerald-500 text-white border-emerald-400 shadow-sm' : 'surface-subtle text-emerald-700 dark:text-emerald-300 hover:border-emerald-400'}">
+          FREE (${freeCount})
+        </button>
+        <button onclick="setTopicTierFilter('pro')"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${topicTierFilter === 'pro' ? 'bg-amber-500 text-midnight-950 border-amber-400 shadow-sm' : 'surface-subtle text-amber-700 dark:text-gold-300 hover:border-amber-400'}">
+          👑 PRO (${proCount})
+        </button>
+      </div>
+
+      ${!isPro && proCount > 0 ? `
+        <button onclick="navigateTo('pro')"
+          class="action-tile w-full text-left bg-gradient-to-r from-amber-500/15 via-gold-400/10 to-emerald-500/15 dark:from-amber-500/15 dark:via-midnight-800 dark:to-emerald-950/60 border border-amber-400/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl shrink-0">👑</span>
+            <span class="text-xs font-extrabold text-amber-900 dark:text-gold-300 leading-snug">${escapeHtml(unlockTitle)}</span>
+          </div>
+          <span class="shrink-0 whitespace-nowrap gold-gradient text-midnight-950 text-[11px] font-extrabold px-3 py-1.5 rounded-xl shadow-sm">
+            ${escapeHtml(unlockCta)}
+          </span>
+        </button>
+      ` : ''}
 
       <div id="topics-list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         ${renderFilteredTopicCards()}
@@ -728,10 +779,13 @@ function renderFilteredTopicCards() {
   const catalog = getEffectiveTopicsCatalog();
 
   const filtered = catalog.filter(item => {
+    if (topicTierFilter === 'free' && item.isPro) return false;
+    if (topicTierFilter === 'pro' && !item.isPro) return false;
     if (!q) return true;
     const haystack = [
       pick(item.title),
       pick(item.subtitle),
+      pick(item.updated),
       item.title?.si || '',
       item.title?.en || '',
       item.title?.ta || '',
@@ -749,35 +803,35 @@ function renderFilteredTopicCards() {
     `;
   }
 
-  return filtered.map(topic => {
+  return filtered.map((topic, idx) => {
     const locked = topic.isPro && !isPro;
     const locTitle = pick(topic.title);
-    const locSub = pick(topic.subtitle);
-    const locUpdated = pick(topic.updated);
+    const locSubTopics = pick(topic.updated);
     const safeTitleArg = escapeHtml(locTitle).replace(/'/g, "\\'");
     const qCount = Number(topic.practiceCount) || 0;
+    const numStr = String(topic.sortOrder || idx + 1).padStart(2, '0');
 
     return `
       <button onclick="${locked ? `promptProUpgrade('${safeTitleArg}')` : `openTopic('${escapeHtml(topic.id)}')`}"
-        class="action-tile text-left surface-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${locked ? 'opacity-85 hover:border-amber-400' : 'hover:border-amber-500 dark:hover:border-gold-400'}">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl ${locked ? 'bg-slate-200 dark:bg-slate-800' : 'bg-amber-100 dark:bg-gold-400/15'} flex items-center justify-center text-2xl shrink-0">
-              ${locked ? '🔒' : topic.icon}
+        class="action-tile text-left surface-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${locked ? 'opacity-90 hover:border-amber-400' : 'hover:border-amber-500 dark:hover:border-gold-400'}">
+        <div class="flex items-start justify-between gap-2.5">
+          <div class="flex items-start gap-3 min-w-0 flex-1">
+            <div class="relative w-11 h-11 rounded-2xl ${locked ? 'bg-slate-200 dark:bg-slate-800' : 'bg-amber-100 dark:bg-gold-400/15'} flex items-center justify-center text-2xl shrink-0">
+              <span>${locked ? '🔒' : topic.icon}</span>
+              <span class="absolute -bottom-1.5 -right-1.5 bg-slate-900 dark:bg-midnight-950 text-gold-400 border border-slate-700 text-[9px] font-extrabold px-1.5 py-0.5 rounded-md leading-none">${numStr}</span>
             </div>
-            <div class="min-w-0">
-              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(locTitle)}</h2>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(locSub)}</p>
+            <div class="min-w-0 flex-1 pt-0.5">
+              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2">${escapeHtml(locTitle)}</h2>
             </div>
           </div>
           ${topic.isPro
-            ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-400/40 px-2 py-0.5 rounded-full shrink-0">${locked ? escapeHtml(t('pro_badge')) : 'PRO ✓'}</span>`
-            : `<span class="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0">${escapeHtml(t('free_badge'))}</span>`
+            ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-400/40 px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap">${locked ? escapeHtml(t('pro_badge')) : 'PRO ✓'}</span>`
+            : `<span class="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap">${escapeHtml(t('free_badge'))}</span>`
           }
         </div>
-        <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-700/60">
-          <span>📌 ${escapeHtml(locUpdated)}</span>
-          <span class="font-bold text-amber-700 dark:text-gold-400">${escapeHtml(t('questions_label'))} ${qCount} →</span>
+        <div class="flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400 pt-2.5 border-t border-slate-200 dark:border-slate-700/60">
+          <span class="min-w-0 flex-1 leading-snug line-clamp-2">📌 ${escapeHtml(locSubTopics)}</span>
+          <span class="font-extrabold text-amber-700 dark:text-gold-400 whitespace-nowrap shrink-0">${escapeHtml(t('questions_label'))} ${qCount} →</span>
         </div>
       </button>
     `;
@@ -932,7 +986,7 @@ export function renderTopicDetail() {
           <button onclick="closeTopicDetail()" aria-label="Back"
             class="w-9 h-9 rounded-xl surface-subtle flex items-center justify-center text-slate-800 dark:text-white font-bold no-print shrink-0">←</button>
           <div class="min-w-0">
-            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white truncate">${topic.icon || '📘'} ${escapeHtml(locTitle)}</h1>
+            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white leading-snug">${topic.icon || '📘'} ${escapeHtml(locTitle)}</h1>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(locSub)} • ${escapeHtml(locUpdated)}</p>
           </div>
         </div>
