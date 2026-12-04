@@ -347,3 +347,16 @@ html.dark .skeleton {
 .iq-loading-bar {
   animation: iqLoadingSlide 1.5s ease-in-out infinite;
 }
+
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html:not(.dark) {
+  color-scheme: light;
+}
