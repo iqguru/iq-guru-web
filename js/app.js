@@ -303,6 +303,13 @@ function renderApp() {
     return;
   }
 
+  const splash = document.getElementById('iqguru-splash');
+  if (splash && !splash.dataset.hiding) {
+    splash.dataset.hiding = '1';
+    splash.classList.add('opacity-0', 'pointer-events-none');
+    setTimeout(() => splash.remove(), 500);
+  }
+  
   if (!appState.session) {
     main.innerHTML = renderLandingLogin();
     return;
