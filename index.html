@@ -123,9 +123,40 @@
 
   <!-- Official Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <meta name="theme-color" content="#091124" />
+  <img src="assets/logo.png" alt="IQ Guru"
+  class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-gold-400/70 shadow-md shrink-0" />
 </head>
 <body class="flex justify-center">
 
+    <!-- Modern IQ Guru Boot Splash Screen -->
+    <div id="iqguru-splash"
+        class="fixed inset-0 z-[100] bg-[#091124] flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+    <div class="relative flex items-center justify-center">
+    <!-- Ambient radial glow -->
+    <div class="absolute w-40 h-40 rounded-full bg-amber-400/20 blur-2xl animate-pulse"></div>
+    <!-- Rotating dashed golden orbital ring -->
+    <div class="w-32 h-32 rounded-full border-2 border-dashed border-amber-400/60 iq-spin-slow flex items-center justify-center"></div>
+    <!-- Glowing new logo -->
+  <img src="assets/logo.png" alt="IQ Guru"
+      class="absolute w-24 h-24 rounded-full object-cover ring-2 ring-amber-300 shadow-[0_0_30px_rgba(245,197,66,0.45)]" />
+  </div>
+
+  <div class="mt-6 text-center space-y-1">
+    <h1 class="text-xl font-extrabold tracking-wide text-amber-300">IQ GURU <span class="text-white">• IQ ගුරු</span></h1>
+    <p class="text-xs text-slate-300 font-medium">ශ්‍රී ලංකා රජයේ තරග විභාග පුහුණු වේදිකාව</p>
+  </div>
+
+  <!-- Sleek animated progress bar -->
+  <div class="mt-6 w-52 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+    <div class="h-full w-1/2 bg-gradient-to-r from-amber-400 via-yellow-200 to-sky-400 rounded-full iq-loading-bar"></div>
+  </div>
+  <p class="mt-3 text-[11px] text-slate-400 tracking-wide">විෂය පාඩම් සහ ප්‍රශ්න පත්‍ර සූදානම් වෙමින්...</p>
+  </div>
+  
   <!-- Accessibility: Skip to Main Content -->
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] bg-gold-400 text-midnight-950 font-bold text-xs px-4 py-2 rounded-xl shadow-lg">
     Skip to content
