@@ -13,6 +13,13 @@ const UTM_KEY = 'iq_guru_utm_data';
 const MISTAKES_KEY = 'iq_guru_local_mistakes_v1';
 const PENDING_REF_KEY = 'iq_guru_pending_ref_v1';
 
+const LOADING_TIPS = [
+  '💡 ඉඟිය: අවම වශයෙන් 1ක් (At least 1) ගැටලුවලදී 1 − P(නැත) සූත්‍රය යොදන්න.',
+  '💡 ඉඟිය: km/h → m/s කිරීමට 5/18 න් ගුණ කරන්න.',
+  '💡 ඉඟිය: ඔරලෝසු කෝණය = |30H − 5.5M|.',
+  '💡 ඉඟිය: Exam Mode තුළ එක් ප්‍රශ්නයකට තත්පර 50ට අඩු වේගයක් ඉලක්ක කරන්න.'
+];
+
 // Callback hooks registered by js/app.js to avoid circular imports
 export const appHooks = {
   renderApp: () => {},
@@ -39,7 +46,7 @@ export const appState = {
     email: '',
     phone: '',
     nickname: 'Student_SL',
-    targetExam: 'MSO 2026',
+    targetExam: 'General IQ',
     xp: 0,
     streak: 1,
     plan: 'free', // 'free' | 'pending' | 'pro'
@@ -140,6 +147,9 @@ export function resetSessionState() {
     lastDailyDate: null,
     dailyChallengeDone: false
   };
+  appState.pastPapersCatalog = [];
+  appState.pastPapersCatalogAttempted = false;
+  appState.pastPaperDetailsCache = {};
   appState.topicsCatalog = [];
   appState.topicDetailsCache = {};
   appState.topicsLoadedFromDb = false;
@@ -150,7 +160,7 @@ export function resetSessionState() {
 }
 
 /*************************************************************************
- * 2. LIVE DATABASE IQ TOPICS CATALOG & SERVER-GATED DETAIL LOADER
+ * 2. LIVE DATABASE IQ TOPICS & PAST/MODEL PAPERS LOADERS
  *************************************************************************/
 export async function fetchTopicsCatalog(force = false) {
   if (!appState.session) return appState.topicsCatalog;
@@ -363,7 +373,7 @@ export function captureUtmParams() {
       localStorage.setItem(UTM_KEY, JSON.stringify({
         source: 'fb_organic / Direct',
         medium: 'social',
-        campaign: 'iq_guru_2026_launch',
+        campaign: 'iq_guru_launch',
         capturedAt: new Date().toLocaleString('en-LK')
       }));
     }
@@ -397,7 +407,7 @@ export function applyTheme(mode) {
   } else {
     root.classList.add('dark');
     if (icon) icon.textContent = '☀️';
-    if (metaTheme) metaTheme.setAttribute('content', '#0B132B');
+    if (metaTheme) metaTheme.setAttribute('content', '#091124');
   }
   try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
 }
@@ -974,15 +984,8 @@ export function initScrollAndModalListeners() {
   });
 }
 
-export function renderSkeletonView(label = '') {
-  const LOADING_TIPS = [
-  '💡 ඉඟිය: අවම වශයෙන් 1ක් (At least 1) ගැටලුවලදී 1 − P(නැත) සූත්‍රය යොදන්න.',
-  '💡 ඉඟිය: km/h → m/s කිරීමට 5/18 න් ගුණ කරන්න.',
-  '💡 ඉඟිය: ඔරලෝසු කෝණය = |30H − 5.5M|.',
-  '💡 ඉඟිය: Exam Mode තුළ එක් ප්‍රශ්නයකට තත්පර 50ට අඩු වේගයක් ඉලක්ක කරන්න.'
-];
-
-export function renderSkeletonView(message = 'සූදානම් වෙමින් පවතී...') {
+export function renderSkeletonView(message = '') {
+  const label = message || 'සූදානම් වෙමින් පවතී...';
   const tip = LOADING_TIPS[Math.floor(Date.now() / 4000) % LOADING_TIPS.length];
   return `
     <div class="min-h-[62vh] flex flex-col items-center justify-center p-6 text-center space-y-4 animate-fade-up">
@@ -994,7 +997,7 @@ export function renderSkeletonView(message = 'සූදානම් වෙමි
       </div>
 
       <div class="space-y-1.5">
-        <p class="text-sm font-extrabold text-slate-800 dark:text-amber-300">${escapeHtml(message)}</p>
+        <p class="text-sm font-extrabold text-slate-800 dark:text-amber-300">${escapeHtml(label)}</p>
         <div class="w-44 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mx-auto">
           <div class="h-full w-1/2 bg-gradient-to-r from-amber-400 via-yellow-200 to-sky-400 rounded-full iq-loading-bar"></div>
         </div>
