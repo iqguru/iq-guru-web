@@ -327,3 +327,23 @@ html.dark .skeleton {
     color: #0B132B;
   }
 }
+
+
+@keyframes iqSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes iqLoadingSlide {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(100%); }
+  100% { transform: translateX(220%); }
+}
+
+.iq-spin-slow {
+  animation: iqSpinSlow 10s linear infinite;
+}
+
+.iq-loading-bar {
+  animation: iqLoadingSlide 1.5s ease-in-out infinite;
+}
