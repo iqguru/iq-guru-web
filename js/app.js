@@ -5,6 +5,8 @@
 
 import { getLang, setLang, t } from './i18n.js';
 
+import './past-papers.js';
+
 import {
   appState,
   uiState,
