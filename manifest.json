@@ -1,24 +1,21 @@
 {
   "name": "IQ Guru (IQ ගුරු) — Sri Lanka Gov Exam Prep",
   "short_name": "IQ Guru",
-  "description": "Trilingual IQ Theory, Timed Model Papers, Daily 5-Min Challenge & Weekly Scoreboard for Sri Lankan Government Competitive Exams.",
-  "start_url": "/",
-  "scope": "/",
+  "description": "ශ්‍රී ලංකා රජයේ තරග විභාග සඳහා සම්පූර්ණ බුද්ධි පරීක්ෂණ, සාමාන්‍ය දැනීම, ආදර්ශ සහ පසුගිය ප්‍රශ්න පත්‍ර වේදිකාව.",
+  "start_url": "./",
   "display": "standalone",
+  "background_color": "#091124",
+  "theme_color": "#091124",
   "orientation": "portrait",
-  "background_color": "#0B132B",
-  "theme_color": "#0B132B",
-  "lang": "si",
-  "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "https://placehold.co/192x192/0B132B/F5C542.png?text=IQ",
+      "src": "assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "https://placehold.co/512x512/0B132B/F5C542.png?text=IQ+Guru",
+      "src": "assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
