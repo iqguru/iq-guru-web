@@ -5,7 +5,12 @@
 
 import { getLang, setLang, t } from './i18n.js';
 
-import './past-papers.js';
+import {
+  renderExamHallPage,
+  openExamHall,
+  openPastPapersHub,
+  openModelPapersHub
+} from './past-papers.js';
 
 import {
   appState,
@@ -67,7 +72,6 @@ import {
 } from './dashboard-theory.js';
 
 import {
-  renderExamsList,
   startExam,
   setExamQuestionIndex,
   prevExamQuestion,
@@ -317,7 +321,7 @@ function renderApp() {
       main.innerHTML = uiState.activeTopicId ? renderTopicDetail() : renderTheoryArena();
       break;
     case 'exams':
-      main.innerHTML = renderExamsList();
+      main.innerHTML = renderExamHallPage();
       break;
     case 'ranks':
       main.innerHTML = renderScoreboard();
@@ -385,7 +389,10 @@ Object.assign(window, {
   handlePracticeAnswer,
   promptProUpgrade,
 
-  // Exam Room & Scoreboard
+  // Unified Exam Hall (Model Papers & Past Papers) + Legacy Diagnostic Exam Room & Scoreboard
+  openExamHall,
+  openPastPapersHub,
+  openModelPapersHub,
   startExam,
   setExamQuestionIndex,
   prevExamQuestion,
