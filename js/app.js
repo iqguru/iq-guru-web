@@ -260,7 +260,7 @@ function updateHeaderUI() {
   });
 }
 
-function navigateTo(tab, withSkeleton = true) {
+function navigateTo(tab, withSkeleton = false) {
   if (uiState.activeExam && !uiState.activeExam.submitted) {
     confirmExitExam();
     return;
@@ -279,11 +279,11 @@ function navigateTo(tab, withSkeleton = true) {
     const main = document.getElementById('main-content');
     if (main) main.innerHTML = renderSkeletonView();
     updateHeaderUI();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => renderApp(), 140);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setTimeout(() => renderApp(), 120);
   } else {
     renderApp();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 }
 
