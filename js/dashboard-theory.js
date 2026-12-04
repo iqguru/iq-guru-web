@@ -33,6 +33,9 @@ import {
   showToast,
   openModal,
   closeModal,
+  fetchPastPapersCatalog, 
+  getDailyGoalStats, 
+  incrementDailyGoal,
   renderAppFooter
 } from './state-utils.js';
 
@@ -100,6 +103,12 @@ window.setTopicTierFilter = setTopicTierFilter;
  * 1. EYE-CATCHING TRILINGUAL DASHBOARD + PAID-ONLY REFERRAL CARD
  *************************************************************************/
 export function renderDashboard() {
+  if (!appState.pastPapersCatalogAttempted && appState.session) {
+    fetchPastPapersCatalog().then(() => {
+      if (appState.pastPapersCatalog.length > 0) appHooks.renderApp();
+    });
+  }
+
   const lvl = getLevelInfo(appState.user.xp);
   const rank = getUserRank();
   const examPapers = getPapersForExam(appState.user.targetExam);
@@ -107,6 +116,16 @@ export function renderDashboard() {
   const quickPaperId = quickPaper ? quickPaper.id : 'paper_01';
   const examLabel = getExamLabel(appState.user.targetExam);
   const totalLessons = getEffectiveTopicsCatalog().length;
+  const pastPapersCount = appState.pastPapersCatalog.length || 6;
+  const dailyGoal = getDailyGoalStats();
+  const lang = getLang();
+
+  const pastPaperTitle = lang === 'en' ? 'Past Exam Papers' : (lang === 'ta' ? 'கடந்தகால வினாத்தாள்கள்' : 'පසුගිය විභාග පත්‍ර');
+  const pastPaperSub = lang === 'en'
+    ? `${pastPapersCount} Papers • Study & Exam Mode`
+    : (lang === 'ta' ? `${pastPapersCount} வினாத்தாள்கள் • பயிற்சி & தேர்வு` : `පත්‍ර ${pastPapersCount} • Study & Exam ක්‍රම`);
+  const dailyGoalLbl = lang === 'en' ? 'Today\'s Study Goal' : (lang === 'ta' ? 'இன்றைய இலக்கு' : 'අද පාඩම් ඉලක්කය');
+  const qUnit = lang === 'en' ? 'Qs' : (lang === 'ta' ? 'வினா' : 'ප්‍රශ්න');
 
   const planBadge = appState.user.plan === 'pro'
     ? `<span class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('pro_active'))}</span>`
@@ -115,18 +134,17 @@ export function renderDashboard() {
     : `<span class="bg-white/10 border border-white/20 text-slate-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full">${escapeHtml(t('free_account'))}</span>`;
 
   return `
-    <div class="p-4 sm:p-5 space-y-4 animate-fade-up">
-      <!-- PRO Expiry Reminder Banner (Visible <= 7 days before expiry) -->
+    <div class="p-4 sm:p-5 pb-24 space-y-4 animate-fade-up">
       ${renderProExpiryBanner()}
 
-      <!-- Atmospheric Hero Welcome & Level Card -->
-      <section class="hero-banner rounded-3xl p-5 text-white">
-        <div class="relative z-10 space-y-4">
+      <!-- Eye-Comfort Hero Welcome + Daily Study Goal -->
+      <section class="hero-banner rounded-3xl p-5 text-slate-100">
+        <div class="relative z-10 space-y-3.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <p class="text-[11px] font-medium text-slate-300">${escapeHtml(t('welcome'))} 👋</p>
               <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">${escapeHtml(appState.user.nickname)}</h1>
-              <button onclick="openEditProfileModal()" class="mt-2 inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-gold-400/40 rounded-full px-3 py-1 text-[11px] font-bold text-gold-300 transition max-w-full">
+              <button onclick="openEditProfileModal()" class="mt-2 inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-amber-400/35 rounded-full px-3 py-1 text-[11px] font-bold text-amber-200 transition max-w-full">
                 <span class="truncate">🎯 ${escapeHtml(examLabel)}</span>
                 <span class="opacity-80 text-[10px] shrink-0">✎</span>
               </button>
@@ -139,68 +157,91 @@ export function renderDashboard() {
             </div>
           </div>
 
-          <!-- Compact Integrated Level Progress -->
-          <div class="bg-black/25 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div>
-                <span class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">${escapeHtml(t('current_level'))}</span>
-                <div class="text-sm sm:text-base font-extrabold text-gold-300">Level ${lvl.level} • ${lvl.title}</div>
+          <!-- Dual Progress: Level XP + Today's Goal -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-slate-950/45 border border-white/10 rounded-2xl p-3">
+              <div class="flex items-center justify-between text-[11px] mb-1.5">
+                <span class="font-extrabold text-amber-300">Lv.${lvl.level} • ${lvl.title}</span>
+                <span class="font-bold text-slate-300">${appState.user.xp} / ${lvl.nextXp} XP</span>
               </div>
-              <div class="text-right">
-                <div class="text-base font-extrabold text-gold-400">${appState.user.xp} <span class="text-[11px] text-slate-300">XP</span></div>
-                <div class="text-[10px] text-slate-400">${escapeHtml(t('next_level'))}: ${lvl.nextXp} XP</div>
+              <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: ${lvl.pct}%"></div>
               </div>
             </div>
-            <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
-              <div class="h-full gold-gradient rounded-full transition-all duration-500" style="width: ${lvl.pct}%"></div>
+            <div class="bg-slate-950/45 border border-white/10 rounded-2xl p-3">
+              <div class="flex items-center justify-between text-[11px] mb-1.5">
+                <span class="font-extrabold text-emerald-300">🎯 ${escapeHtml(dailyGoalLbl)}</span>
+                <span class="font-bold text-slate-300">${dailyGoal.done} / ${dailyGoal.target} ${escapeHtml(qUnit)}</span>
+              </div>
+              <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: ${dailyGoal.pct}%"></div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Highlighted Primary CTA: Exam-Specific Quick Start -->
-      <button onclick="startExam('${escapeHtml(quickPaperId)}')" class="cta-shimmer action-tile w-full text-left gold-gradient rounded-2xl p-4 shadow-lg flex items-center justify-between gap-3">
+      <!-- Soft Eye-Comfort Quick Start Card (Zero Glare on Dark Mode!) -->
+      <button onclick="startExam('${escapeHtml(quickPaperId)}')"
+        class="action-tile w-full text-left bg-amber-50 dark:bg-slate-900/90 border border-amber-400/60 dark:border-amber-400/40 hover:border-amber-500 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <span class="inline-block bg-midnight-950/90 text-gold-400 text-[10px] font-extrabold px-2 py-0.5 rounded-md mb-1 truncate max-w-full">
+          <span class="inline-block bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-400/30 text-[10px] font-extrabold px-2 py-0.5 rounded-md mb-1 truncate max-w-full">
             ${escapeHtml(t('diag_badge'))} • ${escapeHtml(examLabel)}
           </span>
-          <div class="text-sm sm:text-base font-extrabold text-midnight-950 leading-snug">${escapeHtml(t('start_diag_title'))}</div>
-          <div class="text-[11px] text-midnight-900 font-semibold mt-0.5">${escapeHtml(t('start_diag_sub'))}</div>
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug">${escapeHtml(t('start_diag_title'))}</div>
+          <div class="text-[11px] text-slate-600 dark:text-slate-400 font-medium mt-0.5">${escapeHtml(t('start_diag_sub'))}</div>
         </div>
-        <div class="w-10 h-10 rounded-full bg-midnight-950 text-gold-400 flex items-center justify-center font-extrabold text-lg shrink-0 shadow">▶</div>
+        <div class="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-base shrink-0 shadow">▶</div>
       </button>
 
-      <!-- Clean 4-Tile Practice Hub -->
+      <!-- 6-Tile Practice Hub (Now Including Past Papers & Timed Exams) -->
       <section class="space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(t('quick_actions'))}</h2>
-          <button onclick="openProgressModal()" class="text-[11px] font-bold text-amber-700 dark:text-gold-400 hover:underline flex items-center gap-1">
+          <button onclick="openProgressModal()" class="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline flex items-center gap-1">
             <span>${escapeHtml(t('view_progress_btn'))}</span>
             <span>→</span>
           </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button onclick="navigateTo('theory')" class="action-tile text-left surface-card hover:border-amber-400 dark:hover:border-gold-400/50 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <!-- 1. IQ Theory Masterclasses -->
+          <button onclick="navigateTo('theory')" class="action-tile text-left surface-card hover:border-amber-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-gold-400/15 border border-amber-300 dark:border-gold-400/30 flex items-center justify-center text-xl shrink-0">📖</div>
+              <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-400/15 border border-amber-300 dark:border-amber-400/30 flex items-center justify-center text-xl shrink-0">📖</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(t('theory_card_title'))}</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(t('theory_card_title'))}</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(getDynamicTheorySubtitle(totalLessons))}</p>
               </div>
             </div>
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
+          <!-- 2. NEW: Past Exam Papers Hub -->
+          <button onclick="openPastPapersHub('ALL')" class="action-tile text-left surface-card hover:border-indigo-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 border border-indigo-300 dark:border-indigo-400/35 flex items-center justify-center text-xl shrink-0">📜</div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <span class="truncate">${escapeHtml(pastPaperTitle)}</span>
+                  <span class="text-[9px] font-extrabold bg-indigo-500 text-white px-1.5 py-0.5 rounded-full shrink-0">NEW</span>
+                </h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(pastPaperSub)}</p>
+              </div>
+            </div>
+            <span class="text-slate-400 text-lg shrink-0">›</span>
+          </button>
+
+          <!-- 3. Daily 5-Min Challenge -->
           <button onclick="openDailyChallengeModal()" class="action-tile text-left surface-card hover:border-sky-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-sky-100 dark:bg-sky-500/20 border border-sky-300 dark:border-sky-400/30 flex items-center justify-center text-xl shrink-0">⚡</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <span class="truncate">${escapeHtml(t('daily_card_title'))}</span>
                   ${appState.user.dailyChallengeDone
                     ? `<span class="text-[10px] bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-full shrink-0">✓</span>`
-                    : `<span class="text-[10px] bg-amber-100 dark:bg-gold-400/20 text-amber-700 dark:text-gold-300 px-1.5 py-0.5 rounded-full shrink-0">🔥</span>`}
+                    : `<span class="text-[10px] bg-amber-100 dark:bg-amber-400/20 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded-full shrink-0">🔥</span>`}
                 </h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   ${appState.user.dailyChallengeDone ? escapeHtml(t('daily_done_badge')) : escapeHtml(t('daily_card_sub'))}
@@ -210,11 +251,12 @@ export function renderDashboard() {
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
+          <!-- 4. Mistake Bank -->
           <button onclick="openMistakeBankModal(1)" class="action-tile text-left surface-card hover:border-red-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-red-100 dark:bg-red-500/15 border border-red-300 dark:border-red-400/30 flex items-center justify-center text-xl shrink-0">🧠</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <span class="truncate">${escapeHtml(t('mistake_card_title'))}</span>
                   <span class="text-[10px] font-extrabold ${appState.mistakeBank.length > 0 ? 'bg-red-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'} px-2 py-0.5 rounded-full shrink-0">${appState.mistakeBank.length}</span>
                 </h3>
@@ -224,11 +266,24 @@ export function renderDashboard() {
             <span class="text-slate-400 text-lg shrink-0">›</span>
           </button>
 
+          <!-- 5. Timed Model Exams -->
+          <button onclick="navigateTo('exams')" class="action-tile text-left surface-card hover:border-teal-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-teal-100 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-400/30 flex items-center justify-center text-xl shrink-0">⏱️</div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(t('nav_exams'))}</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(lbl('කාල-සීමිත ආදර්ශ පත්‍ර', 'Timed Model Papers', 'நேர மாதிரி வினாத்தாள்கள்'))}</p>
+              </div>
+            </div>
+            <span class="text-slate-400 text-lg shrink-0">›</span>
+          </button>
+
+          <!-- 6. Weekly Scoreboard -->
           <button onclick="navigateTo('ranks')" class="action-tile text-left surface-card hover:border-emerald-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/30 flex items-center justify-center text-xl shrink-0">🏆</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(t('rank_card_title'))}</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(t('rank_card_title'))}</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(t('rank_card_sub'))}: #${rank}</p>
               </div>
             </div>
@@ -237,10 +292,10 @@ export function renderDashboard() {
         </div>
       </section>
 
-      <!-- Paid PRO Members ONLY: Referral Banner (+5 Extra PRO Days) -->
+      <!-- Paid PRO: Referral Card | Free: Unlock Past Papers & PRO Card -->
       ${canInviteFriends() ? `
         <button onclick="openReferralModal()"
-          class="action-tile w-full text-left bg-gradient-to-r from-emerald-600/15 via-teal-500/10 to-amber-500/15 dark:from-emerald-950/80 dark:via-midnight-800 dark:to-amber-950/60 border border-emerald-400/50 dark:border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+          class="action-tile w-full text-left bg-gradient-to-r from-emerald-600/15 via-teal-500/10 to-amber-500/15 dark:from-emerald-950/70 dark:via-slate-900 dark:to-amber-950/50 border border-emerald-400/40 rounded-2xl p-4 flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-300 leading-snug">
               ${escapeHtml(t('ref_card_title'))}
@@ -251,6 +306,21 @@ export function renderDashboard() {
           </div>
           <span class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl shadow">
             ${escapeHtml(t('ref_card_cta'))}
+          </span>
+        </button>
+      ` : appState.user.plan !== 'pro' ? `
+        <button onclick="navigateTo('pro')"
+          class="action-tile w-full text-left bg-amber-50 dark:bg-slate-900/90 border border-amber-400/45 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-300">
+              👑 ${escapeHtml(lbl('සියලුම Past Papers සහ PRO පාඩම් 15 අගුළු හරින්න', 'Unlock All Past Papers & 15 PRO Lessons', 'அனைத்து Past Papers & 15 PRO பாடங்களைத் திறக்கவும்'))}
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+              ${escapeHtml(lbl('SLAS • MSO • IRD • බැංකු • නීති ප්‍රවේශ සම්පූර්ණ විවරණ සමඟ', 'SLAS • MSO • IRD • Banking • Law with full shortcuts', 'SLAS • MSO • IRD • வங்கி • சட்டம் முழு விளக்கங்களுடன்'))}
+            </p>
+          </div>
+          <span class="shrink-0 whitespace-nowrap bg-amber-400 text-slate-950 text-[11px] font-extrabold px-3 py-2 rounded-xl">
+            ${escapeHtml(lbl('PRO ගන්න →', 'Upgrade →', 'PRO →'))}
           </span>
         </button>
       ` : ''}
@@ -1147,6 +1217,7 @@ export function renderTopicDetail() {
 }
 
 export async function handlePracticeAnswer(qId, selectedIdx) {
+  incrementDailyGoal(1);
   const topic = getLoadedTopicObject(uiState.activeTopicId);
   if (!topic || !Array.isArray(topic.practice)) return;
   const q = topic.practice.find(item => item.id === qId);
