@@ -125,7 +125,7 @@ export function resetSessionState() {
     email: '',
     phone: '',
     nickname: 'Student_SL',
-    targetExam: 'MSO 2026',
+    targetExam: 'General IQ',
     xp: 0,
     streak: 1,
     plan: 'free',
@@ -975,16 +975,34 @@ export function initScrollAndModalListeners() {
 }
 
 export function renderSkeletonView(label = '') {
-  const txt = label || t('loading_data');
+  const LOADING_TIPS = [
+  '💡 ඉඟිය: අවම වශයෙන් 1ක් (At least 1) ගැටලුවලදී 1 − P(නැත) සූත්‍රය යොදන්න.',
+  '💡 ඉඟිය: km/h → m/s කිරීමට 5/18 න් ගුණ කරන්න.',
+  '💡 ඉඟිය: ඔරලෝසු කෝණය = |30H − 5.5M|.',
+  '💡 ඉඟිය: Exam Mode තුළ එක් ප්‍රශ්නයකට තත්පර 50ට අඩු වේගයක් ඉලක්ක කරන්න.'
+];
+
+export function renderSkeletonView(message = 'සූදානම් වෙමින් පවතී...') {
+  const tip = LOADING_TIPS[Math.floor(Date.now() / 4000) % LOADING_TIPS.length];
   return `
-    <div class="p-4 space-y-4">
-      <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center pt-2">${escapeHtml(txt)}</div>
-      <div class="skeleton h-28 rounded-3xl w-full"></div>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="skeleton h-20 rounded-2xl"></div>
-        <div class="skeleton h-20 rounded-2xl"></div>
+    <div class="min-h-[62vh] flex flex-col items-center justify-center p-6 text-center space-y-4 animate-fade-up">
+      <div class="relative flex items-center justify-center">
+        <div class="absolute w-28 h-28 rounded-full bg-amber-400/15 blur-xl animate-pulse"></div>
+        <div class="w-24 h-24 rounded-full border-2 border-dashed border-amber-400/60 iq-spin-slow"></div>
+        <img src="assets/logo.png" alt="IQ Guru"
+          class="absolute w-16 h-16 rounded-full object-cover ring-2 ring-amber-300/80 shadow-lg" />
       </div>
-      <div class="skeleton h-24 rounded-2xl w-full"></div>
+
+      <div class="space-y-1.5">
+        <p class="text-sm font-extrabold text-slate-800 dark:text-amber-300">${escapeHtml(message)}</p>
+        <div class="w-44 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mx-auto">
+          <div class="h-full w-1/2 bg-gradient-to-r from-amber-400 via-yellow-200 to-sky-400 rounded-full iq-loading-bar"></div>
+        </div>
+      </div>
+
+      <p class="max-w-xs text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3.5 py-2 leading-relaxed">
+        ${escapeHtml(tip)}
+      </p>
     </div>
   `;
 }
