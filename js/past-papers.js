@@ -1,6 +1,7 @@
 /*************************************************************************
  * IQ Guru (IQ ගුරු) — Past Papers & Model Papers Hub
  * Strict separation: 'past_paper' (Past Exam Papers) vs 'model_paper' (Model Exam Hall)
+ * Fixes: Zero scroll-jump (in-place card update) + Clean Exam Mode (no topic spoilers)
  * File: js/past-papers.js
  *************************************************************************/
 
@@ -114,7 +115,6 @@ function renderPapersHubModal() {
     ? typeList
     : typeList.filter(p => p.examCategory === activeExamCategory);
 
-  // Only show categories that have papers (plus ALL) to keep chips clean
   const availableCats = EXAM_CATS.filter(c =>
     c.id === 'ALL' || typeList.some(p => p.examCategory === c.id)
   );
@@ -254,28 +254,111 @@ export async function launchPastPaper(paperId, mode = 'study') {
     }, 1000);
   }
 
-  renderActivePastPaperModal();
+  renderActivePastPaperModal(0);
 }
 
 export function togglePastPaperFont() {
+  const prevScroll = document.getElementById('pp-questions-scroll')?.scrollTop || 0;
   readerFontLarge = !readerFontLarge;
-  renderActivePastPaperModal();
+  renderActivePastPaperModal(prevScroll);
+}
+
+function renderSingleQuestionCard(q, idx) {
+  const textCls = readerFontLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
+  const chosen = paperAnswers[q.id];
+  const reveal = paperSubmitted || (activeMode === 'study' && chosen !== undefined);
+
+  // Real Exam feel: Hide topic/theory hint during Exam Mode until submitted
+  const showTopicHint = activeMode === 'study' || paperSubmitted;
+  const qNumLabel = lbl(`ප්‍රශ්නය ${String(idx + 1).padStart(2, '0')}`, `Question ${String(idx + 1).padStart(2, '0')}`, `வினா ${String(idx + 1).padStart(2, '0')}`);
+
+  return `
+    <article id="pp-card-${escapeHtml(q.id)}" class="surface-subtle rounded-2xl p-4 space-y-2.5 border border-slate-200/70 dark:border-slate-700/60">
+      <div class="flex items-center justify-between gap-2">
+        ${showTopicHint ? `
+          <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">#${idx + 1}${q.topic ? ` • ${escapeHtml(pick(q.topic))}` : ''}</span>
+        ` : `
+          <span class="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tracking-wide">${escapeHtml(qNumLabel)}</span>
+        `}
+        ${!reveal && chosen !== undefined ? `
+          <span class="text-[10px] font-extrabold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full">✓ ${['A', 'B', 'C', 'D'][chosen]}</span>
+        ` : ''}
+      </div>
+
+      <p class="${textCls} font-bold text-slate-900 dark:text-slate-100 leading-relaxed">${escapeHtml(pick(q.q))}</p>
+
+      ${q.diagram_svg ? `<div class="flex justify-center p-2 rounded-xl bg-slate-900/60 overflow-x-auto">${q.diagram_svg}</div>` : ''}
+
+      <div class="space-y-2">
+        ${q.options.map((opt, oIdx) => {
+          let cls = 'bg-white dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-400';
+          if (reveal) {
+            if (oIdx === q.correct) cls = 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold';
+            else if (oIdx === chosen) cls = 'bg-red-50 dark:bg-red-950/70 border-red-500 text-red-900 dark:text-red-200';
+            else cls = 'opacity-55 border-slate-200 dark:border-slate-800';
+          } else if (oIdx === chosen) {
+            cls = 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 font-bold';
+          }
+          return `
+            <button type="button" onclick="selectPastPaperAnswer('${escapeHtml(q.id)}', ${oIdx})"
+              class="w-full text-left border rounded-xl px-3.5 py-2.5 ${textCls} transition flex items-center justify-between gap-2 ${cls}">
+              <span><strong class="mr-1.5">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${escapeHtml(pick(opt))}</span>
+              ${reveal && oIdx === q.correct ? '<span>✅</span>' : (reveal && oIdx === chosen ? '<span>❌</span>' : '')}
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      ${reveal ? `
+        <div class="p-3 rounded-xl bg-sky-50 dark:bg-slate-900/80 border border-sky-300/70 dark:border-sky-500/30 text-xs text-slate-800 dark:text-sky-100 leading-relaxed">
+          <strong class="text-amber-700 dark:text-amber-300">${escapeHtml(t('shortcut_label'))}</strong> ${escapeHtml(pick(q.explanation))}
+        </div>
+      ` : ''}
+    </article>
+  `;
 }
 
 export function selectPastPaperAnswer(qId, optIdx) {
-  if (paperSubmitted) return;
+  if (paperSubmitted || !activePaper) return;
   if (activeMode === 'study' && paperAnswers[qId] !== undefined) return;
 
-  paperAnswers[qId] = optIdx;
-  incrementDailyGoal(1);
+  const questions = activePaper.questions || [];
+  const qIdx = questions.findIndex(item => item.id === qId);
+  if (qIdx === -1) return;
+  const q = questions[qIdx];
 
-  if (activeMode === 'study') {
-    const q = (activePaper?.questions || []).find(item => item.id === qId);
-    if (q && optIdx !== q.correct) {
-      addMistake(q);
-    }
+  const wasUnanswered = paperAnswers[qId] === undefined;
+  paperAnswers[qId] = optIdx;
+
+  if (wasUnanswered) {
+    incrementDailyGoal(1);
   }
-  renderActivePastPaperModal();
+
+  if (activeMode === 'study' && optIdx !== q.correct) {
+    addMistake(q);
+  }
+
+  // IN-PLACE DOM UPDATE: Never resets scroll position or flickers the modal!
+  const cardEl = document.getElementById(`pp-card-${qId}`);
+  if (cardEl) {
+    cardEl.outerHTML = renderSingleQuestionCard(q, qIdx);
+    const answeredCount = Object.keys(paperAnswers).length;
+    const total = questions.length;
+
+    const metaEl = document.getElementById('pp-answered-meta');
+    if (metaEl) {
+      metaEl.textContent = `${activeMode === 'exam' ? '⏱️ Exam Mode' : '📖 Study Mode'} • ${answeredCount}/${total}`;
+    }
+    const submitBtn = document.getElementById('pp-submit-btn');
+    if (submitBtn) {
+      submitBtn.textContent = `${lbl('පත්‍රය අවසන් කර ලකුණු බලන්න', 'Finish & Save Score', 'முடித்து மதிப்பெண் பார்க்க')} (${answeredCount}/${total})`;
+    }
+    return;
+  }
+
+  // Fallback with explicit scroll preservation
+  const prevScroll = document.getElementById('pp-questions-scroll')?.scrollTop || 0;
+  renderActivePastPaperModal(prevScroll);
 }
 
 export async function submitActivePastPaper() {
@@ -313,14 +396,14 @@ export async function submitActivePastPaper() {
     console.error('submit_past_paper_attempt error:', err);
   }
 
-  renderActivePastPaperModal();
+  // Scroll to top after submit so the user immediately sees their score summary
+  renderActivePastPaperModal(0);
 }
 
-function renderActivePastPaperModal() {
+function renderActivePastPaperModal(restoreScrollTop = 0) {
   if (!activePaper) return;
   const questions = activePaper.questions || [];
   const answeredCount = Object.keys(paperAnswers).length;
-  const textCls = readerFontLarge ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
 
   let scoreCount = 0;
   if (paperSubmitted) {
@@ -335,7 +418,7 @@ function renderActivePastPaperModal() {
           <button onclick="openPapersHubByType('${escapeHtml(activePaperType)}', '${escapeHtml(activeExamCategory)}')" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center font-bold shrink-0">←</button>
           <div class="min-w-0">
             <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(pick(activePaper.title))}</h3>
-            <div class="text-[10px] text-slate-500 dark:text-slate-400">
+            <div id="pp-answered-meta" class="text-[10px] text-slate-500 dark:text-slate-400">
               ${activeMode === 'exam' ? '⏱️ Exam Mode' : '📖 Study Mode'} • ${answeredCount}/${questions.length}
             </div>
           </div>
@@ -371,54 +454,23 @@ function renderActivePastPaperModal() {
         </div>
       ` : ''}
 
-      <div class="overflow-y-auto space-y-3.5 pr-1 flex-1">
-        ${questions.map((q, idx) => {
-          const chosen = paperAnswers[q.id];
-          const reveal = paperSubmitted || (activeMode === 'study' && chosen !== undefined);
-          return `
-            <article class="surface-subtle rounded-2xl p-4 space-y-2.5 border border-slate-200/70 dark:border-slate-700/60">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">#${idx + 1} • ${escapeHtml(pick(q.topic))}</span>
-              </div>
-              <p class="${textCls} font-bold text-slate-900 dark:text-slate-100 leading-relaxed">${escapeHtml(pick(q.q))}</p>
-              ${q.diagram_svg ? `<div class="flex justify-center p-2 rounded-xl bg-slate-900/60 overflow-x-auto">${q.diagram_svg}</div>` : ''}
-              <div class="space-y-2">
-                ${q.options.map((opt, oIdx) => {
-                  let cls = 'bg-white dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-400';
-                  if (reveal) {
-                    if (oIdx === q.correct) cls = 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold';
-                    else if (oIdx === chosen) cls = 'bg-red-50 dark:bg-red-950/70 border-red-500 text-red-900 dark:text-red-200';
-                    else cls = 'opacity-55 border-slate-200 dark:border-slate-800';
-                  } else if (oIdx === chosen) {
-                    cls = 'bg-amber-50 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 font-bold';
-                  }
-                  return `
-                    <button onclick="selectPastPaperAnswer('${escapeHtml(q.id)}', ${oIdx})"
-                      class="w-full text-left border rounded-xl px-3.5 py-2.5 ${textCls} transition flex items-center justify-between gap-2 ${cls}">
-                      <span><strong class="mr-1.5">${['A', 'B', 'C', 'D'][oIdx]}.</strong> ${escapeHtml(pick(opt))}</span>
-                      ${reveal && oIdx === q.correct ? '<span>✅</span>' : (reveal && oIdx === chosen ? '<span>❌</span>' : '')}
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-              ${reveal ? `
-                <div class="p-3 rounded-xl bg-sky-50 dark:bg-slate-900/80 border border-sky-300/70 dark:border-sky-500/30 text-xs text-slate-800 dark:text-sky-100 leading-relaxed">
-                  <strong class="text-amber-700 dark:text-amber-300">${escapeHtml(t('shortcut_label'))}</strong> ${escapeHtml(pick(q.explanation))}
-                </div>
-              ` : ''}
-            </article>
-          `;
-        }).join('')}
+      <div id="pp-questions-scroll" class="overflow-y-auto space-y-3.5 pr-1 flex-1">
+        ${questions.map((q, idx) => renderSingleQuestionCard(q, idx)).join('')}
       </div>
 
       ${!paperSubmitted ? `
-        <button onclick="submitActivePastPaper()"
+        <button id="pp-submit-btn" onclick="submitActivePastPaper()"
           class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shrink-0 shadow">
           ${escapeHtml(lbl('පත්‍රය අවසන් කර ලකුණු බලන්න', 'Finish & Save Score', 'முடித்து மதிப்பெண் பார்க்க'))} (${answeredCount}/${questions.length})
         </button>
       ` : ''}
     </div>
   `);
+
+  if (restoreScrollTop > 0) {
+    const scrollEl = document.getElementById('pp-questions-scroll');
+    if (scrollEl) scrollEl.scrollTop = restoreScrollTop;
+  }
 }
 
 export function closePastPaperModal() {
