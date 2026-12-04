@@ -202,7 +202,9 @@ export function renderDashboard() {
           <span class="inline-block bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-400/30 text-[10px] font-extrabold px-2 py-0.5 rounded-md mb-1 truncate max-w-full">
             ${escapeHtml(t('diag_badge'))} • ${escapeHtml(examLabel)}
           </span>
-          <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug">${escapeHtml(t('start_diag_title'))}</div>
+          <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
+            ${escapeHtml(lbl('⚡ විනාඩි 10 ක්ෂණික මට්ටම් පරීක්ෂාව', '⚡ 10-Min Quick Diagnostic Test', '⚡ 10 நிமிட விரைவு நிலைச் சோதனை'))}
+          </div>
           <div class="text-[11px] text-slate-600 dark:text-slate-400 font-medium mt-0.5">${escapeHtml(t('start_diag_sub'))}</div>
         </div>
         <div class="w-10 h-10 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-extrabold text-base shrink-0 shadow">▶</div>
@@ -224,7 +226,7 @@ export function renderDashboard() {
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-400/15 border border-amber-300 dark:border-amber-400/30 flex items-center justify-center text-xl shrink-0">📖</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(t('theory_card_title'))}</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(lbl('විෂය පාඩම් & කෙටි ක්‍රම', 'Subject Lessons & Shortcuts', 'பாடங்கள் & குறுக்குவழிகள்'))}</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(getDynamicTheorySubtitle(totalLessons))}</p>
               </div>
             </div>
@@ -327,7 +329,7 @@ export function renderDashboard() {
           class="action-tile w-full text-left bg-amber-50 dark:bg-slate-900/90 border border-amber-400/45 rounded-2xl p-4 flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-300">
-              👑 ${escapeHtml(lbl('සියලුම Past Papers සහ PRO පාඩම් 15 අගුළු හරින්න', 'Unlock All Past Papers & 15 PRO Lessons', 'அனைத்து Past Papers & 15 PRO பாடங்களைத் திறக்கவும்'))}
+              👑 ${escapeHtml(lbl('සියලුම Past Papers, ආදර්ශ පත්‍ර සහ PRO පාඩම් අගුළු හරින්න', 'Unlock All Past Papers, Model Papers & PRO Lessons', 'அனைத்து Past Papers, மாதிரித் தாள்கள் & PRO பாடங்களைத் திறக்கவும்'))}
             </div>
             <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
               ${escapeHtml(lbl('SLAS • MSO • සුරාබදු • පුස්තකාල • IRD සම්පූර්ණ විවරණ සමඟ', 'SLAS • MSO • Excise • Librarian • IRD with full shortcuts', 'SLAS • MSO • மதுவரி • நூலகர் • IRD முழு விளக்கங்களுடன்'))}
@@ -425,7 +427,7 @@ export function openProgressModal() {
 export function openEditProfileModal() {
   const currentExam = EXAM_OPTIONS.includes(appState.user.targetExam)
     ? appState.user.targetExam
-    : 'MSO 2026';
+    : 'General IQ';
 
   openModal(`
     <div class="p-5 space-y-3.5">
@@ -462,7 +464,7 @@ export async function saveProfileEdits() {
   const nick = ((document.getElementById('edit-nick')?.value || '').trim() || appState.user.nickname).slice(0, 32);
   const phone = (document.getElementById('edit-phone')?.value || '').replace(/[^0-9+\s-]/g, '').trim().slice(0, 15);
   const examSelect = document.getElementById('edit-exam')?.value;
-  const exam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
+  const exam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'General IQ';
 
   if (btn) {
     btn.disabled = true;
@@ -789,16 +791,16 @@ export function renderTheoryArena() {
 
   const allLbl = lbl('සියල්ල', 'All', 'அனைத்தும்');
   const unlockTitle = lbl(
-    `ඉතිරි PRO පාඩම් ${proCount}ම (ප්‍රශ්න ${proCount * 30}+) අගුළු හරින්න`,
-    `Unlock all ${proCount} PRO Masterclasses (${proCount * 30}+ MCQs)`,
-    `அனைத்து ${proCount} PRO பாடங்களையும் (${proCount * 30}+ வினாக்கள்) திறக்கவும்`
-  );
+  'සියලුම PRO පාඩම්, Past Papers සහ ආදර්ශ පත්‍ර අගුළු හරින්න',
+  'Unlock all PRO Masterclasses, Past Papers & Model Papers',
+  'அனைத்து PRO பாடங்கள், Past Papers & மாதிரித் தாள்களைத் திறக்கவும்'
+);
   const unlockCta = lbl('PRO ගන්න →', 'Upgrade →', 'PRO பெறுக →');
 
   return `
     <div class="p-4 sm:p-5 pb-24 space-y-4 animate-fade-up">
       <div>
-        <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">${escapeHtml(t('theory_title'))}</h1>
+        <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">📖 ${escapeHtml(lbl('විෂය පාඩම් & පෙරහුරු', 'Subject Lessons & Practice', 'பாடங்கள் & பயிற்சிகள்'))}</h1>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t('theory_sub'))}</p>
       </div>
 
