@@ -121,7 +121,6 @@ export function renderDashboard() {
   const quickPaperId = quickPaper ? quickPaper.id : 'paper_01';
   const examLabel = getExamLabel(appState.user.targetExam);
   const totalLessons = getEffectiveTopicsCatalog().length;
-  const pastPapersCount = appState.pastPapersCatalog.length || 6;
   const dailyGoal = getDailyGoalStats();
   const lang = getLang();
 
