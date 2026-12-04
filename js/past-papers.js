@@ -1,5 +1,6 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Past Papers Hub (Study Mode & Timed Exam Mode)
+ * IQ Guru (IQ ගුරු) — Past Papers & Model Papers Hub
+ * Strict separation: 'past_paper' (Past Exam Papers) vs 'model_paper' (Model Exam Hall)
  * File: js/past-papers.js
  *************************************************************************/
 
@@ -18,6 +19,7 @@ import {
 } from './state-utils.js';
 import { promptProUpgrade } from './dashboard-theory.js';
 
+let activePaperType = 'past_paper'; // 'past_paper' | 'model_paper'
 let activeExamCategory = 'ALL';
 let activePaper = null;
 let activeMode = 'study'; // 'study' | 'exam'
@@ -33,11 +35,12 @@ const EXAM_CATS = [
   { id: 'MSO', si: 'MSO', en: 'MSO', ta: 'MSO' },
   { id: 'EXCISE', si: 'සුරාබදු', en: 'Excise', ta: 'மதுவரி' },
   { id: 'LIBRARIAN', si: 'පුස්තකාල', en: 'Librarian', ta: 'நூலகர்' },
-  { id: 'SLAS', si: 'SLAS', en: 'SLAS', ta: 'SLAS' },
+  { id: 'SLAS', si: 'SLAS / Common', en: 'SLAS / Common', ta: 'SLAS / Common' },
   { id: 'IRD', si: 'IRD', en: 'IRD', ta: 'IRD' },
   { id: 'BANK', si: 'බැංකු', en: 'Banking', ta: 'வங்கி' },
   { id: 'LAW', si: 'නීති ප්‍රවේශ', en: 'Law', ta: 'சட்டம்' },
-  { id: 'SLFS', si: 'SLFS', en: 'SLFS', ta: 'SLFS' }
+  { id: 'SLFS', si: 'SLFS', en: 'SLFS', ta: 'SLFS' },
+  { id: 'GOV_PAST', si: 'වෙනත් රජයේ', en: 'Other Gov', ta: 'பிற அரசு' }
 ];
 
 function lbl(si, en, ta) {
@@ -59,52 +62,97 @@ function formatMMSS(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export async function openPastPapersHub(initialCategory = 'ALL') {
+export async function openPapersHubByType(paperType = 'past_paper', initialCategory = 'ALL') {
   clearPaperTimer();
   activePaper = null;
   paperSubmitted = false;
+  activePaperType = paperType === 'model_paper' ? 'model_paper' : 'past_paper';
   activeExamCategory = initialCategory || 'ALL';
+
+  const loadingText = activePaperType === 'model_paper'
+    ? lbl('ආදර්ශ ප්‍රශ්න පත්‍ර පූරණය වෙමින්...', 'Loading Model Papers...', 'மாதிரி வினாத்தாள்கள் ஏற்றப்படுகிறது...')
+    : lbl('පසුගිය විභාග ප්‍රශ්න පත්‍ර පූරණය වෙමින්...', 'Loading Past Exam Papers...', 'கடந்தகால வினாத்தாள்கள் ஏற்றப்படுகிறது...');
 
   openModal(`
     <div class="p-6 text-center space-y-2">
-      <div class="text-3xl animate-pulse">📜</div>
-      <p class="text-xs font-bold text-slate-500 dark:text-slate-300">${escapeHtml(lbl('පසුගිය ප්‍රශ්න පත්‍ර පූරණය වෙමින්...', 'Loading Past Papers...', 'கடந்தகால வினாத்தாள்கள் ஏற்றப்படுகிறது...'))}</p>
+      <div class="text-3xl animate-pulse">${activePaperType === 'model_paper' ? '📝' : '📜'}</div>
+      <p class="text-xs font-bold text-slate-500 dark:text-slate-300">${escapeHtml(loadingText)}</p>
     </div>
   `);
 
   await fetchPastPapersCatalog();
-  renderPastPapersHubModal();
+  renderPapersHubModal();
+}
+
+export function openPastPapersHub(initialCategory = 'ALL') {
+  return openPapersHubByType('past_paper', initialCategory);
+}
+
+export function openModelPapersHub(initialCategory = 'ALL') {
+  return openPapersHubByType('model_paper', initialCategory);
+}
+
+export function switchHubPaperType(type) {
+  activePaperType = type === 'model_paper' ? 'model_paper' : 'past_paper';
+  activeExamCategory = 'ALL';
+  renderPapersHubModal();
 }
 
 export function setPastPaperCategory(cat) {
   activeExamCategory = cat || 'ALL';
-  renderPastPapersHubModal();
+  renderPapersHubModal();
 }
 
-function renderPastPapersHubModal() {
+function renderPapersHubModal() {
   const isPro = appState.user.plan === 'pro';
-  const list = appState.pastPapersCatalog || [];
+  const allList = appState.pastPapersCatalog || [];
+  const pastCount = allList.filter(p => p.paperType === 'past_paper' && p.questionCount > 0).length;
+  const modelCount = allList.filter(p => p.paperType === 'model_paper' && p.questionCount > 0).length;
+
+  const typeList = allList.filter(p => p.paperType === activePaperType && p.questionCount > 0);
   const filtered = activeExamCategory === 'ALL'
-    ? list
-    : list.filter(p => p.examCategory === activeExamCategory);
+    ? typeList
+    : typeList.filter(p => p.examCategory === activeExamCategory);
+
+  // Only show categories that have papers (plus ALL) to keep chips clean
+  const availableCats = EXAM_CATS.filter(c =>
+    c.id === 'ALL' || typeList.some(p => p.examCategory === c.id)
+  );
+
+  const isModel = activePaperType === 'model_paper';
+  const modalTitle = isModel
+    ? `📝 ${lbl('පෙරහුරු විභාග ශාලාව — ආදර්ශ ප්‍රශ්න පත්‍ර', 'Practice Exam Hall — Model Papers', 'பயிற்சித் தேர்வு — மாதிரி வினாத்தாள்கள்')}`
+    : `📜 ${lbl('පසුගිය විභාග ප්‍රශ්න පත්‍ර (Past Papers)', 'Official Past Exam Papers', 'கடந்தகால வினாத்தாள்கள் (Past Papers)')}`;
 
   openModal(`
     <div class="p-4 sm:p-5 flex flex-col max-h-[88vh] space-y-3.5">
       <div class="flex items-center justify-between gap-2 shrink-0">
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900 dark:text-slate-100">
-            📜 ${escapeHtml(lbl('පසුගිය විභාග ප්‍රශ්න පත්‍ර', 'Past Exam Papers', 'கடந்தகால வினாத்தாள்கள்'))}
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
+            ${escapeHtml(modalTitle)}
           </h3>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">
             ${escapeHtml(lbl('Study Mode හෝ Real Exam Mode තෝරා පුහුණු වන්න', 'Practice in Study Mode or Timed Exam Mode', 'பயிற்சி அல்லது நேரத் தேர்வு முறையில் பயிலவும்'))}
           </p>
         </div>
-        <button onclick="closePastPaperModal()" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white">✕</button>
+        <button onclick="closePastPaperModal()" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0">✕</button>
       </div>
 
-      <!-- Category Chips -->
+      <!-- Strict Type Switcher: Past Papers vs Model Papers -->
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 dark:bg-slate-900/90 p-1 rounded-2xl shrink-0">
+        <button onclick="switchHubPaperType('past_paper')"
+          class="py-2 px-2 rounded-xl text-xs font-extrabold transition ${!isModel ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400'}">
+          📜 ${escapeHtml(lbl('පසුගිය පත්‍ර', 'Past Papers', 'கடந்தகாலம்'))} (${pastCount})
+        </button>
+        <button onclick="switchHubPaperType('model_paper')"
+          class="py-2 px-2 rounded-xl text-xs font-extrabold transition ${isModel ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-600 dark:text-slate-400'}">
+          📝 ${escapeHtml(lbl('ආදර්ශ පත්‍ර', 'Model Papers', 'மாதிரித் தாள்'))} (${modelCount})
+        </button>
+      </div>
+
+      <!-- Exam Category Chips -->
       <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
-        ${EXAM_CATS.map(c => `
+        ${availableCats.map(c => `
           <button onclick="setPastPaperCategory('${c.id}')"
             class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${activeExamCategory === c.id
               ? 'bg-amber-500 text-slate-950 border-amber-400'
@@ -118,38 +166,35 @@ function renderPastPapersHubModal() {
       <div class="overflow-y-auto space-y-2.5 pr-1 flex-1">
         ${filtered.length === 0 ? `
           <div class="surface-subtle rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            ${escapeHtml(lbl('මෙම විභාග කාණ්ඩයට තවම පත්‍ර ඇතුළත් කර නැත.', 'No papers in this category yet.', 'இந்தப் பிரிவில் இன்னும் வினாத்தாள்கள் இல்லை.'))}
+            ${escapeHtml(lbl('මෙම කොටසට තවම පත්‍ර ඇතුළත් කර නැත.', 'No papers available in this section yet.', 'இந்தப் பிரிவில் இன்னும் வினாத்தாள்கள் இல்லை.'))}
           </div>
         ` : filtered.map(p => {
           const locked = p.isPro && !isPro;
           const locTitle = pick(p.title);
           const safeTitle = escapeHtml(locTitle).replace(/'/g, "\\'");
-          const hasQuestions = p.questionCount > 0;
+          const typeBadge = p.paperType === 'model_paper'
+            ? `<span class="text-[10px] font-extrabold bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 px-2 py-0.5 rounded-md">${escapeHtml(lbl('ආදර්ශ පත්‍රය', 'MODEL PAPER', 'மாதிரித் தாள்'))}</span>`
+            : `<span class="text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 px-2 py-0.5 rounded-md">${escapeHtml(lbl('පසුගිය විභාග', 'PAST PAPER', 'கடந்தகாலம்'))}</span>`;
+
           return `
             <div class="surface-subtle rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/70 space-y-2.5">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                    <span class="text-[10px] font-extrabold bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded-md">${escapeHtml(p.examCategory)} ${p.examYear}</span>
-                    ${p.isPro
-                      ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md">${locked ? '🔒 PRO' : 'PRO ✓'}</span>`
-                      : `<span class="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md">FREE</span>`
-                    }
-                    ${p.bestPct >= 0 ? `<span class="text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 px-2 py-0.5 rounded-md">Best: ${p.bestPct}%</span>` : ''}
-                  </div>
-                  <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">${escapeHtml(locTitle)}</h4>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    ${hasQuestions
-                      ? `${lbl('ප්‍රශ්න', 'Questions', 'வினாக்கள்')}: ${p.questionCount} • ⏱️ ${p.durationMin} ${lbl('මිනි.', 'min', 'நிமி.')}`
-                      : lbl('ළඟදීම සම්පූර්ණ විවරණ සමඟ එක් වේ', 'Coming soon with full explanations', 'விரைவில் முழு விளக்கங்களுடன் இணைக்கப்படும்')
-                    }
-                  </p>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="text-[10px] font-extrabold bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded-md">${escapeHtml(p.examCategory)} ${p.examYear}</span>
+                  ${typeBadge}
+                  ${p.isPro
+                    ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md">${locked ? '🔒 PRO' : 'PRO ✓'}</span>`
+                    : `<span class="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md">FREE</span>`
+                  }
+                  ${p.bestPct >= 0 ? `<span class="text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 px-2 py-0.5 rounded-md">Best: ${p.bestPct}%</span>` : ''}
                 </div>
+                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">${escapeHtml(locTitle)}</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  ${lbl('ප්‍රශ්න', 'Questions', 'வினாக்கள்')}: ${p.questionCount} • ⏱️ ${p.durationMin} ${lbl('මිනි.', 'min', 'நிமி.')}
+                </p>
               </div>
 
-              ${!hasQuestions ? `
-                <div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 text-right">⏳ ${escapeHtml(lbl('සකසමින් පවතී', 'Coming Soon', 'விரைவில்'))}</div>
-              ` : locked ? `
+              ${locked ? `
                 <button onclick="promptProUpgrade('${safeTitle}')"
                   class="w-full py-2 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-700 dark:text-amber-300 text-xs font-extrabold hover:bg-amber-500/25 transition">
                   🔒 ${escapeHtml(lbl('PRO ලබාගෙන විවෘත කරන්න', 'Unlock with PRO', 'PRO மூலம் திறக்கவும்'))}
@@ -184,7 +229,7 @@ export async function launchPastPaper(paperId, mode = 'study') {
   if (!res.ok) {
     if (res.reason === 'pro_required') {
       const meta = appState.pastPapersCatalog.find(p => p.id === paperId);
-      promptProUpgrade(meta ? pick(meta.title) : 'PRO Past Paper');
+      promptProUpgrade(meta ? pick(meta.title) : 'PRO Paper');
     } else {
       showToast(lbl('පත්‍රය විවෘත කිරීමට නොහැකි විය.', 'Unable to load paper.', 'வினாத்தாளை ஏற்ற முடியவில்லை.'), 'error');
     }
@@ -193,7 +238,7 @@ export async function launchPastPaper(paperId, mode = 'study') {
 
   activePaper = res.paper;
   paperStartTs = Date.now();
-  paperRemainingSec = (Number(activePaper.duration_min) || 15) * 60;
+  paperRemainingSec = (Number(activePaper.duration_min) || 45) * 60;
 
   if (activeMode === 'exam') {
     paperTimerId = setInterval(() => {
@@ -285,10 +330,9 @@ function renderActivePastPaperModal() {
   openModal(`
     <div class="protected-study-content p-4 sm:p-5 flex flex-col max-h-[90vh] space-y-3"
       oncopy="return false" oncut="return false" oncontextmenu="return false">
-      <!-- Top Bar -->
       <div class="flex items-center justify-between gap-2 shrink-0 pb-2 border-b border-slate-200 dark:border-slate-700/70">
         <div class="flex items-center gap-2 min-w-0">
-          <button onclick="openPastPapersHub('${escapeHtml(activeExamCategory)}')" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center font-bold shrink-0">←</button>
+          <button onclick="openPapersHubByType('${escapeHtml(activePaperType)}', '${escapeHtml(activeExamCategory)}')" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center font-bold shrink-0">←</button>
           <div class="min-w-0">
             <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(pick(activePaper.title))}</h3>
             <div class="text-[10px] text-slate-500 dark:text-slate-400">
@@ -327,7 +371,6 @@ function renderActivePastPaperModal() {
         </div>
       ` : ''}
 
-      <!-- Questions Scroll Area (Eye-Comfort Spacing) -->
       <div class="overflow-y-auto space-y-3.5 pr-1 flex-1">
         ${questions.map((q, idx) => {
           const chosen = paperAnswers[q.id];
@@ -385,8 +428,10 @@ export function closePastPaperModal() {
   appHooks.renderApp();
 }
 
-// Expose handlers globally for inline HTML onclick
+window.openPapersHubByType = openPapersHubByType;
 window.openPastPapersHub = openPastPapersHub;
+window.openModelPapersHub = openModelPapersHub;
+window.switchHubPaperType = switchHubPaperType;
 window.setPastPaperCategory = setPastPaperCategory;
 window.launchPastPaper = launchPastPaper;
 window.selectPastPaperAnswer = selectPastPaperAnswer;
