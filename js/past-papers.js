@@ -1,6 +1,6 @@
 /*************************************************************************
  * IQ Guru (IQ ගුරු) — Past Papers & Model Papers Hub
- * Strict separation: 'past_paper' (Past Exam Papers) vs 'model_paper' (Model Exam Hall)
+ * Strict separation: 'past_paper' vs 'model_paper' + Exam Category + Subject Filter
  * Fixes: Zero scroll-jump (in-place card update) + Clean Exam Mode (no topic spoilers)
  * File: js/past-papers.js
  *************************************************************************/
@@ -22,8 +22,9 @@ import { promptProUpgrade } from './dashboard-theory.js';
 
 let activePaperType = 'past_paper'; // 'past_paper' | 'model_paper'
 let activeExamCategory = 'ALL';
+let activeSubject = 'ALL';          // 'ALL' | 'iq' | 'gk' | 'language' | 'special'
 let activePaper = null;
-let activeMode = 'study'; // 'study' | 'exam'
+let activeMode = 'study';           // 'study' | 'exam'
 let paperAnswers = {};
 let paperTimerId = null;
 let paperRemainingSec = 0;
@@ -32,7 +33,7 @@ let paperSubmitted = false;
 let readerFontLarge = false;
 
 const EXAM_CATS = [
-  { id: 'ALL', si: 'සියල්ල', en: 'All', ta: 'அனைத்தும்' },
+  { id: 'ALL', si: 'සියල්ල', en: 'All Exams', ta: 'அனைத்தும்' },
   { id: 'MSO', si: 'MSO', en: 'MSO', ta: 'MSO' },
   { id: 'EXCISE', si: 'සුරාබදු', en: 'Excise', ta: 'மதுவரி' },
   { id: 'LIBRARIAN', si: 'පුස්තකාල', en: 'Librarian', ta: 'நூலகர்' },
@@ -44,9 +45,41 @@ const EXAM_CATS = [
   { id: 'GOV_PAST', si: 'වෙනත් රජයේ', en: 'Other Gov', ta: 'பிற அரசு' }
 ];
 
+const SUBJECT_DEFS = [
+  {
+    id: 'ALL', icon: '📚',
+    si: 'සියලු විෂයන්', en: 'All Subjects', ta: 'அனைத்துப் பாடங்கள்',
+    badgeCls: ''
+  },
+  {
+    id: 'iq', icon: '🧠',
+    si: 'බුද්ධි පරීක්ෂණය', en: 'IQ / Aptitude', ta: 'நுண்ணறிவு',
+    badgeCls: 'bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-300/60 dark:border-sky-400/30'
+  },
+  {
+    id: 'gk', icon: '🌍',
+    si: 'සාමාන්‍ය දැනීම', en: 'General Knowledge', ta: 'பொது அறிவு',
+    badgeCls: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-400/30'
+  },
+  {
+    id: 'language', icon: '✍️',
+    si: 'භාෂාව සහ අවබෝධය', en: 'Language & Comp.', ta: 'மொழி & கிரகித்தல்',
+    badgeCls: 'bg-fuchsia-100 dark:bg-fuchsia-500/20 text-fuchsia-800 dark:text-fuchsia-300 border border-fuchsia-300/60 dark:border-fuchsia-400/30'
+  },
+  {
+    id: 'special', icon: '🏛️',
+    si: 'විෂය විශේෂ', en: 'Subject Special', ta: 'சிறப்புப் பாடம்',
+    badgeCls: 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300 border border-orange-300/60 dark:border-orange-400/30'
+  }
+];
+
 function lbl(si, en, ta) {
   const l = getLang();
   return l === 'en' ? en : (l === 'ta' ? ta : si);
+}
+
+function getSubjectMeta(subId) {
+  return SUBJECT_DEFS.find(s => s.id === subId) || SUBJECT_DEFS[1];
 }
 
 function clearPaperTimer() {
@@ -63,12 +96,13 @@ function formatMMSS(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export async function openPapersHubByType(paperType = 'past_paper', initialCategory = 'ALL') {
+export async function openPapersHubByType(paperType = 'past_paper', initialCategory = 'ALL', initialSubject = 'ALL') {
   clearPaperTimer();
   activePaper = null;
   paperSubmitted = false;
   activePaperType = paperType === 'model_paper' ? 'model_paper' : 'past_paper';
   activeExamCategory = initialCategory || 'ALL';
+  activeSubject = initialSubject || 'ALL';
 
   const loadingText = activePaperType === 'model_paper'
     ? lbl('ආදර්ශ ප්‍රශ්න පත්‍ර පූරණය වෙමින්...', 'Loading Model Papers...', 'மாதிரி வினாத்தாள்கள் ஏற்றப்படுகிறது...')
@@ -86,21 +120,28 @@ export async function openPapersHubByType(paperType = 'past_paper', initialCateg
 }
 
 export function openPastPapersHub(initialCategory = 'ALL') {
-  return openPapersHubByType('past_paper', initialCategory);
+  return openPapersHubByType('past_paper', initialCategory, 'ALL');
 }
 
 export function openModelPapersHub(initialCategory = 'ALL') {
-  return openPapersHubByType('model_paper', initialCategory);
+  return openPapersHubByType('model_paper', initialCategory, 'ALL');
 }
 
 export function switchHubPaperType(type) {
   activePaperType = type === 'model_paper' ? 'model_paper' : 'past_paper';
   activeExamCategory = 'ALL';
+  activeSubject = 'ALL';
   renderPapersHubModal();
 }
 
 export function setPastPaperCategory(cat) {
   activeExamCategory = cat || 'ALL';
+  activeSubject = 'ALL';
+  renderPapersHubModal();
+}
+
+export function setPastPaperSubject(sub) {
+  activeSubject = sub || 'ALL';
   renderPapersHubModal();
 }
 
@@ -111,34 +152,43 @@ function renderPapersHubModal() {
   const modelCount = allList.filter(p => p.paperType === 'model_paper' && p.questionCount > 0).length;
 
   const typeList = allList.filter(p => p.paperType === activePaperType && p.questionCount > 0);
-  const filtered = activeExamCategory === 'ALL'
+  const examFiltered = activeExamCategory === 'ALL'
     ? typeList
     : typeList.filter(p => p.examCategory === activeExamCategory);
+
+  const filtered = activeSubject === 'ALL'
+    ? examFiltered
+    : examFiltered.filter(p => (p.subject || 'iq') === activeSubject);
 
   const availableCats = EXAM_CATS.filter(c =>
     c.id === 'ALL' || typeList.some(p => p.examCategory === c.id)
   );
 
+  // Show only subjects that actually have papers under the current exam selection (+ ALL)
+  const availableSubjects = SUBJECT_DEFS.filter(s =>
+    s.id === 'ALL' || examFiltered.some(p => (p.subject || 'iq') === s.id)
+  );
+
   const isModel = activePaperType === 'model_paper';
   const modalTitle = isModel
-    ? `📝 ${lbl('පෙරහුරු විභාග ශාලාව — ආදර්ශ ප්‍රශ්න පත්‍ර', 'Practice Exam Hall — Model Papers', 'பயிற்சித் தேர்வு — மாதிரி வினாத்தாள்கள்')}`
+    ? `📝 ${lbl('පෙරහුරු විභාග ශාලාව — ආදර්ශ පත්‍ර', 'Practice Exam Hall — Model Papers', 'பயிற்சித் தேர்வு — மாதிரி வினாத்தாள்கள்')}`
     : `📜 ${lbl('පසුගිය විභාග ප්‍රශ්න පත්‍ර (Past Papers)', 'Official Past Exam Papers', 'கடந்தகால வினாத்தாள்கள் (Past Papers)')}`;
 
   openModal(`
-    <div class="p-4 sm:p-5 flex flex-col max-h-[88vh] space-y-3.5">
+    <div class="p-4 sm:p-5 flex flex-col max-h-[88vh] space-y-3">
       <div class="flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
             ${escapeHtml(modalTitle)}
           </h3>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">
-            ${escapeHtml(lbl('Study Mode හෝ Real Exam Mode තෝරා පුහුණු වන්න', 'Practice in Study Mode or Timed Exam Mode', 'பயிற்சி அல்லது நேரத் தேர்வு முறையில் பயிலவும்'))}
+            ${escapeHtml(lbl('විභාගය සහ විෂය තෝරා Study හෝ Exam Mode පුහුණු වන්න', 'Filter by Exam & Subject • Study or Timed Exam Mode', 'தேர்வு & பாடம் வாரியாகப் பயிற்சி செய்யுங்கள்'))}
           </p>
         </div>
         <button onclick="closePastPaperModal()" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white shrink-0">✕</button>
       </div>
 
-      <!-- Strict Type Switcher: Past Papers vs Model Papers -->
+      <!-- 1. Strict Type Switcher: Past Papers vs Model Papers -->
       <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 dark:bg-slate-900/90 p-1 rounded-2xl shrink-0">
         <button onclick="switchHubPaperType('past_paper')"
           class="py-2 px-2 rounded-xl text-xs font-extrabold transition ${!isModel ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400'}">
@@ -150,7 +200,7 @@ function renderPapersHubModal() {
         </button>
       </div>
 
-      <!-- Exam Category Chips -->
+      <!-- 2. Exam Category Chips -->
       <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
         ${availableCats.map(c => `
           <button onclick="setPastPaperCategory('${c.id}')"
@@ -162,7 +212,27 @@ function renderPapersHubModal() {
         `).join('')}
       </div>
 
-      <!-- Papers List -->
+      <!-- 3. Subject Filter Chips (IQ | GK | Language | Special) -->
+      ${availableSubjects.length > 2 ? `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
+          ${availableSubjects.map(s => {
+            const cnt = s.id === 'ALL'
+              ? examFiltered.length
+              : examFiltered.filter(p => (p.subject || 'iq') === s.id).length;
+            const isSel = activeSubject === s.id;
+            return `
+              <button onclick="setPastPaperSubject('${s.id}')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 transition ${isSel
+                  ? 'bg-sky-500 text-slate-950 border-sky-400'
+                  : 'bg-slate-100/80 dark:bg-slate-900/70 border-slate-300/70 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-400'}">
+                ${s.icon} ${escapeHtml(lbl(s.si, s.en, s.ta))} (${cnt})
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      <!-- 4. Papers List -->
       <div class="overflow-y-auto space-y-2.5 pr-1 flex-1">
         ${filtered.length === 0 ? `
           <div class="surface-subtle rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -172,16 +242,14 @@ function renderPapersHubModal() {
           const locked = p.isPro && !isPro;
           const locTitle = pick(p.title);
           const safeTitle = escapeHtml(locTitle).replace(/'/g, "\\'");
-          const typeBadge = p.paperType === 'model_paper'
-            ? `<span class="text-[10px] font-extrabold bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 px-2 py-0.5 rounded-md">${escapeHtml(lbl('ආදර්ශ පත්‍රය', 'MODEL PAPER', 'மாதிரித் தாள்'))}</span>`
-            : `<span class="text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 px-2 py-0.5 rounded-md">${escapeHtml(lbl('පසුගිය විභාග', 'PAST PAPER', 'கடந்தகாலம்'))}</span>`;
+          const subMeta = getSubjectMeta(p.subject || 'iq');
 
           return `
             <div class="surface-subtle rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-700/70 space-y-2.5">
               <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span class="text-[10px] font-extrabold bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 px-2 py-0.5 rounded-md">${escapeHtml(p.examCategory)} ${p.examYear}</span>
-                  ${typeBadge}
+                <div class="flex items-center gap-1.5 flex-wrap mb-1.5">
+                  <span class="text-[10px] font-extrabold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded-md">${escapeHtml(p.examCategory)} ${p.examYear}</span>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${subMeta.badgeCls}">${subMeta.icon} ${escapeHtml(lbl(subMeta.si, subMeta.en, subMeta.ta))}</span>
                   ${p.isPro
                     ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md">${locked ? '🔒 PRO' : 'PRO ✓'}</span>`
                     : `<span class="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md">FREE</span>`
@@ -268,7 +336,6 @@ function renderSingleQuestionCard(q, idx) {
   const chosen = paperAnswers[q.id];
   const reveal = paperSubmitted || (activeMode === 'study' && chosen !== undefined);
 
-  // Real Exam feel: Hide topic/theory hint during Exam Mode until submitted
   const showTopicHint = activeMode === 'study' || paperSubmitted;
   const qNumLabel = lbl(`ප්‍රශ්නය ${String(idx + 1).padStart(2, '0')}`, `Question ${String(idx + 1).padStart(2, '0')}`, `வினா ${String(idx + 1).padStart(2, '0')}`);
 
@@ -338,7 +405,6 @@ export function selectPastPaperAnswer(qId, optIdx) {
     addMistake(q);
   }
 
-  // IN-PLACE DOM UPDATE: Never resets scroll position or flickers the modal!
   const cardEl = document.getElementById(`pp-card-${qId}`);
   if (cardEl) {
     cardEl.outerHTML = renderSingleQuestionCard(q, qIdx);
@@ -356,7 +422,6 @@ export function selectPastPaperAnswer(qId, optIdx) {
     return;
   }
 
-  // Fallback with explicit scroll preservation
   const prevScroll = document.getElementById('pp-questions-scroll')?.scrollTop || 0;
   renderActivePastPaperModal(prevScroll);
 }
@@ -396,7 +461,6 @@ export async function submitActivePastPaper() {
     console.error('submit_past_paper_attempt error:', err);
   }
 
-  // Scroll to top after submit so the user immediately sees their score summary
   renderActivePastPaperModal(0);
 }
 
@@ -415,7 +479,7 @@ function renderActivePastPaperModal(restoreScrollTop = 0) {
       oncopy="return false" oncut="return false" oncontextmenu="return false">
       <div class="flex items-center justify-between gap-2 shrink-0 pb-2 border-b border-slate-200 dark:border-slate-700/70">
         <div class="flex items-center gap-2 min-w-0">
-          <button onclick="openPapersHubByType('${escapeHtml(activePaperType)}', '${escapeHtml(activeExamCategory)}')" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center font-bold shrink-0">←</button>
+          <button onclick="openPapersHubByType('${escapeHtml(activePaperType)}', '${escapeHtml(activeExamCategory)}', '${escapeHtml(activeSubject)}')" class="w-8 h-8 rounded-xl surface-subtle flex items-center justify-center font-bold shrink-0">←</button>
           <div class="min-w-0">
             <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(pick(activePaper.title))}</h3>
             <div id="pp-answered-meta" class="text-[10px] text-slate-500 dark:text-slate-400">
@@ -485,6 +549,7 @@ window.openPastPapersHub = openPastPapersHub;
 window.openModelPapersHub = openModelPapersHub;
 window.switchHubPaperType = switchHubPaperType;
 window.setPastPaperCategory = setPastPaperCategory;
+window.setPastPaperSubject = setPastPaperSubject;
 window.launchPastPaper = launchPastPaper;
 window.selectPastPaperAnswer = selectPastPaperAnswer;
 window.submitActivePastPaper = submitActivePastPaper;
