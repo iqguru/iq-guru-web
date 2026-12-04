@@ -14,27 +14,27 @@ export const UPDATED_DATE_LABEL = {
 
 // Fixed 9 Sri Lankan Competitive Exams (Clean values stored in DB)
 export const EXAM_OPTIONS = [
-  'MSO 2026',
-  'SLFS 2026',
-  'SLAS / SLEAS',
-  'IRD (දේශීය ආදායම්)',
-  'පුස්තකාලයාධිපති',
-  'Law Entrance (නීති ප්‍රවේශ)',
-  'Excise (සුරාබදු)',
-  'Banking Exams (බැංකු)',
-  'General IQ'
+  'General IQ',
+  'MSO',
+  'SLAS',
+  'IRD',
+  'Excise',
+  'Librarian',
+  'SLFS',
+  'Banking',
+  'Law Entrance'
 ];
 
 export const EXAM_DISPLAY_LABELS = {
-  'MSO 2026': {
-    si: 'MSO 2026 (කළමනාකරණ සේවා)',
-    en: 'MSO 2026 (Management Service)',
-    ta: 'MSO 2026 (முகாமைத்துவ சேவை)'
+  'MSO': {
+    si: 'MSO (කළමනාකරණ සේවා)',
+    en: 'MSO (Management Service)',
+    ta: 'MSO (முகாமைத்துவ சேவை)'
   },
-  'SLFS 2026': {
-    si: 'SLFS 2026 (විදේශ සේවා)',
-    en: 'SLFS 2026 (Foreign Service)',
-    ta: 'SLFS 2026 (வெளிநாட்டு சேவை)'
+  'SLFS': {
+    si: 'SLFS (විදේශ සේවා)',
+    en: 'SLFS (Foreign Service)',
+    ta: 'SLFS (வெளிநாட்டு சேவை)'
   },
   'SLAS / SLEAS': {
     si: 'SLAS / SLEAS (පරිපාලන සේවා)',
