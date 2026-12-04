@@ -49,6 +49,11 @@ let practicePage = 1;
 const PRACTICE_PER_PAGE = 10;
 let topicTierFilter = 'all'; // 'all' | 'free' | 'pro'
 
+function lbl(si, en, ta) {
+  const l = getLang();
+  return l === 'en' ? en : (l === 'ta' ? ta : si);
+}
+
 function formatDailyTimer(sec) {
   const safe = Math.max(0, sec);
   const m = Math.floor(safe / 60);
