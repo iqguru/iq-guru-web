@@ -128,7 +128,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
   const metaExam = EXAM_OPTIONS.includes(session.user.user_metadata?.target_exam)
     ? session.user.user_metadata.target_exam
-    : 'MSO 2026';
+    : 'General IQ';
 
   let shouldAutoClaimRef = '';
 
@@ -196,7 +196,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
     }
 
     const colomboToday = getColomboTodayStr();
-    const safeExam = EXAM_OPTIONS.includes(profile.target_exam) ? profile.target_exam : 'MSO 2026';
+    const safeExam = EXAM_OPTIONS.includes(profile.target_exam) ? profile.target_exam : 'General IQ';
 
     appState.user = {
       id: uid,
@@ -312,7 +312,7 @@ export async function handleEmailAuth(e) {
     if (uiState.authMode === 'signup') {
       const nickname = ((document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0]).slice(0, 32);
       const examSelect = document.getElementById('auth-exam')?.value;
-      const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'MSO 2026';
+      const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'General IQ';
       const { data: isAvail } = await sb.rpc('check_nickname_available', { p_nickname: nickname });
       if (isAvail === false) {
         showToast('මෙම Nickname එක දැනටමත් භාවිතයේ ඇත. කරුණාකර වෙනත් නමක් යොදන්න.', 'error', 4000);
