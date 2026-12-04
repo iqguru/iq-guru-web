@@ -49,6 +49,14 @@ let practicePage = 1;
 const PRACTICE_PER_PAGE = 10;
 let topicTierFilter = 'all'; // 'all' | 'free' | 'pro'
 
+let topicSubjectFilter = 'all'; // 'all' | 'iq' | 'gk' | 'language' | 'special'
+
+export function setTopicSubjectFilter(sub) {
+  topicSubjectFilter = ['all', 'iq', 'gk', 'language', 'special'].includes(sub) ? sub : 'all';
+  appHooks.renderApp();
+}
+window.setTopicSubjectFilter = setTopicSubjectFilter;
+
 function lbl(si, en, ta) {
   const l = getLang();
   return l === 'en' ? en : (l === 'ta' ? ta : si);
@@ -818,6 +826,30 @@ export function renderTheoryArena() {
         </button>
       </div>
 
+      <!-- Subject Filter Tabs -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        ${[
+          { id: 'all', icon: '📚', si: 'සියල්ල', en: 'All', ta: 'அனைத்தும்' },
+          { id: 'iq', icon: '🧠', si: 'IQ', en: 'IQ', ta: 'IQ' },
+          { id: 'gk', icon: '🌍', si: 'සාමාන්‍ය දැනීම', en: 'GK', ta: 'பொது அறிவு' },
+          { id: 'language', icon: '✍️', si: 'භාෂාව', en: 'Language', ta: 'மொழி' },
+          { id: 'special', icon: '🏛️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு' }
+        ].map(s => {
+          const cnt = s.id === 'all'
+            ? catalog.length
+            : catalog.filter(item => (item.subject || 'iq') === s.id).length;
+          const active = topicSubjectFilter === s.id;
+          return `
+            <button onclick="setTopicSubjectFilter('${s.id}')"
+              class="px-3 py-1.5 rounded-xl text-xs font-extrabold border shrink-0 transition ${active
+                ? 'bg-sky-500 text-slate-950 border-sky-400 shadow-sm'
+                : 'surface-subtle text-slate-600 dark:text-slate-300 hover:border-sky-400'}">
+              ${s.icon} ${escapeHtml(lbl(s.si, s.en, s.ta))} (${cnt})
+            </button>
+          `;
+        }).join('')}
+      </div>
+
       ${!isPro && proCount > 0 ? `
         <button onclick="navigateTo('pro')"
           class="action-tile w-full text-left bg-gradient-to-r from-amber-500/15 via-gold-400/10 to-emerald-500/15 dark:from-amber-500/15 dark:via-midnight-800 dark:to-emerald-950/60 border border-amber-400/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
@@ -855,6 +887,7 @@ function renderFilteredTopicCards() {
   const catalog = getEffectiveTopicsCatalog();
 
   const filtered = catalog.filter(item => {
+    if (topicSubjectFilter !== 'all' && (item.subject || 'iq') !== topicSubjectFilter) return false;
     if (topicTierFilter === 'free' && item.isPro) return false;
     if (topicTierFilter === 'pro' && !item.isPro) return false;
     if (!q) return true;
