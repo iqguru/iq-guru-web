@@ -3,23 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IQ Guru (IQ ගුරු) | Sri Lanka Government Competitive Exam IQ Platform</title>
+  <title>IQ Guru (IQ ගුරු) | Sri Lanka Government Competitive Exam Prep Platform</title>
 
   <meta name="color-scheme" content="dark light" />
-  
-  <!-- PWA Manifest & Mobile Web App Meta -->
+  <meta name="theme-color" content="#091124" />
+
+  <!-- PWA Manifest, Icons & Mobile Web App Meta -->
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="IQ Guru" />
 
-  <!-- Primary SEO & Security Meta Tags -->
-  <meta name="description" content="Trilingual (Sinhala, English, Tamil) IQ Theory, Shortcuts, Timed Model Papers, Daily 5-Minute Challenge & Weekly Scoreboard for MSO, SLFS, SLAS, IRD, Banking, Law & Gov Exams." />
-  <meta name="keywords" content="IQ Guru, IQ ගුරු, Sri Lanka Government Exams, MSO 2026, SLFS 2026, SLAS IQ, IRD Exam, Sinhala English Tamil IQ Model Papers" />
+  <!-- Primary SEO & Security Meta Tags (Evergreen) -->
+  <meta name="description" content="Trilingual (Sinhala, English, Tamil) All-in-One Sri Lanka Government Exam Prep: IQ, General Knowledge, Language, Past Papers, Model Papers & Daily 5-Minute Challenge for MSO, SLAS, Excise, Librarian, IRD, SLFS, Banking & Law." />
+  <meta name="keywords" content="IQ Guru, IQ ගුරු, Sri Lanka Government Exams, MSO, SLFS, SLAS, Excise, Librarian, IRD, Banking, Law Entrance, Sinhala English Tamil IQ GK Past Papers" />
   <meta name="robots" content="index, follow" />
   <meta name="author" content="IQ Guru - IQ ගුරු" />
-  <meta name="theme-color" content="#0B132B" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <link rel="canonical" href="https://iq-guru-web.vercel.app/" />
 
@@ -28,15 +30,15 @@
   <meta property="og:url" content="https://iq-guru-web.vercel.app/" />
   <meta property="og:locale" content="si_LK" />
   <meta property="og:site_name" content="IQ Guru (IQ ගුරු)" />
-  <meta property="og:title" content="IQ Guru (IQ ගුරු) | Sri Lanka Gov Exam IQ Platform" />
-  <meta property="og:description" content="Practice in Sinhala, English or Tamil. Daily 5-Min Challenge, Timed Model Papers & Free PRO Referral Rewards." />
-  <meta property="og:image" content="https://placehold.co/1200x630/0B132B/F5C542?text=IQ+Guru+%E2%80%A2+Sri+Lanka+Gov+Exam+Prep" />
+  <meta property="og:title" content="IQ Guru (IQ ගුරු) | Sri Lanka Gov Exam Prep Platform" />
+  <meta property="og:description" content="Practice in Sinhala, English or Tamil. IQ, GK, Past Papers, Model Papers & Daily 5-Min Challenge." />
+  <meta property="og:image" content="https://iq-guru-web.vercel.app/assets/logo.png" />
 
   <!-- Twitter Card Meta Tags -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="IQ Guru (IQ ගුරු) | Sri Lanka Gov Exam IQ Platform" />
-  <meta name="twitter:description" content="Trilingual IQ Theory, Timed Model Papers, Daily 5-Min Challenge & Weekly Scoreboard." />
-  <meta name="twitter:image" content="https://placehold.co/1200x630/0B132B/F5C542?text=IQ+Guru+%E2%80%A2+Sri+Lanka+Gov+Exam+Prep" />
+  <meta name="twitter:title" content="IQ Guru (IQ ගුරු) | Sri Lanka Gov Exam Prep Platform" />
+  <meta name="twitter:description" content="Trilingual IQ & GK Lessons, Past Papers, Model Papers, Daily 5-Min Challenge & Weekly Scoreboard." />
+  <meta name="twitter:image" content="https://iq-guru-web.vercel.app/assets/logo.png" />
 
   <!-- JSON-LD Structured Data -->
   <script type="application/ld+json">
@@ -48,7 +50,7 @@
         "@id": "https://iq-guru-web.vercel.app/#organization",
         "name": "IQ Guru (IQ ගුරු)",
         "url": "https://iq-guru-web.vercel.app/",
-        "logo": "https://placehold.co/512x512/0B132B/F5C542?text=IQ+Guru",
+        "logo": "https://iq-guru-web.vercel.app/assets/logo.png",
         "contactPoint": {
           "@type": "ContactPoint",
           "telephone": "+94-70-252-9347",
@@ -60,8 +62,8 @@
       {
         "@type": "Course",
         "@id": "https://iq-guru-web.vercel.app/#course",
-        "name": "Sri Lanka Government Competitive Exam IQ Prep (MSO, SLFS, SLAS, IRD, Banking)",
-        "description": "Trilingual IQ Theory, Shortcuts, Timed Model Papers, Daily 5-Minute Challenge and Weekly Scoreboard.",
+        "name": "Sri Lanka Government Competitive Exam Prep (MSO, SLAS, Excise, Librarian, SLFS, IRD, Banking, Law)",
+        "description": "Trilingual Subject Lessons, Shortcuts, Official Past Papers, Model Papers, Daily 5-Minute Challenge and Weekly Scoreboard.",
         "provider": { "@id": "https://iq-guru-web.vercel.app/#organization" },
         "inLanguage": ["si", "en", "ta"],
         "offers": [
@@ -103,17 +105,17 @@
               900: '#0B132B',
               800: '#111C3D',
               700: '#1B2A56',
-              600: '#243870',
+              600: '#243870'
             },
             gold: {
               300: '#FAD975',
               400: '#F5C542',
               500: '#D4AF37',
-              600: '#AE8B20',
+              600: '#AE8B20'
             }
           },
           fontFamily: {
-            sans: ['"Noto Sans Sinhala"', '"Noto Sans Tamil"', '"Inter"', 'sans-serif'],
+            sans: ['"Noto Sans Sinhala"', '"Noto Sans Tamil"', '"Inter"', 'sans-serif']
           }
         }
       }
@@ -125,36 +127,34 @@
 
   <!-- Official Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <link rel="icon" type="image/png" href="assets/logo.png" />
-  <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <meta name="theme-color" content="#091124" />
-  <img src="assets/logo.png" alt="IQ Guru"
-  class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-gold-400/70 shadow-md shrink-0" />
 </head>
-<body class="flex justify-center">
+<body class="flex justify-center overflow-x-hidden">
 
-    <!-- Modern IQ Guru Boot Splash Screen -->
-    <div id="iqguru-splash"
-        class="fixed inset-0 z-[100] bg-[#091124] flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+  <!-- Modern IQ Guru Boot Splash Screen -->
+  <div id="iqguru-splash"
+    class="fixed inset-0 z-[100] bg-[#091124] flex flex-col items-center justify-center p-6 transition-opacity duration-500">
     <div class="relative flex items-center justify-center">
-    <!-- Ambient radial glow -->
-    <div class="absolute w-40 h-40 rounded-full bg-amber-400/20 blur-2xl animate-pulse"></div>
-    <!-- Rotating dashed golden orbital ring -->
-    <div class="w-32 h-32 rounded-full border-2 border-dashed border-amber-400/60 iq-spin-slow flex items-center justify-center"></div>
+      <!-- Ambient radial glow -->
+      <div class="absolute w-40 h-40 rounded-full bg-amber-400/20 blur-2xl animate-pulse"></div>
+      <!-- Rotating dashed golden orbital ring -->
+      <div class="w-32 h-32 rounded-full border-2 border-dashed border-amber-400/60 iq-spin-slow"></div>
+      <!-- Glowing IQ Guru logo -->
+      <img src="./assets/logo.png" alt="IQ Guru"
+        class="absolute w-24 h-24 rounded-full object-cover ring-2 ring-amber-300 shadow-[0_0_30px_rgba(245,197,66,0.45)]" />
+    </div>
 
-  <div class="mt-6 text-center space-y-1">
-    <h1 class="text-xl font-extrabold tracking-wide text-amber-300">IQ GURU <span class="text-white">• IQ ගුරු</span></h1>
-    <p class="text-xs text-slate-300 font-medium">ශ්‍රී ලංකා රජයේ තරග විභාග පුහුණු වේදිකාව</p>
+    <div class="mt-6 text-center space-y-1">
+      <h1 class="text-xl font-extrabold tracking-wide text-amber-300">IQ GURU <span class="text-white">• IQ ගුරු</span></h1>
+      <p class="text-xs text-slate-300 font-medium">ශ්‍රී ලංකා රජයේ තරග විභාග පුහුණු වේදිකාව</p>
+    </div>
+
+    <!-- Sleek animated progress bar -->
+    <div class="mt-6 w-52 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+      <div class="h-full w-1/2 bg-gradient-to-r from-amber-400 via-yellow-200 to-sky-400 rounded-full iq-loading-bar"></div>
+    </div>
+    <p class="mt-3 text-[11px] text-slate-400 tracking-wide">විෂය පාඩම් සහ ප්‍රශ්න පත්‍ර සූදානම් වෙමින්...</p>
   </div>
 
-  <!-- Sleek animated progress bar -->
-  <div class="mt-6 w-52 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-    <div class="h-full w-1/2 bg-gradient-to-r from-amber-400 via-yellow-200 to-sky-400 rounded-full iq-loading-bar"></div>
-  </div>
-  <p class="mt-3 text-[11px] text-slate-400 tracking-wide">විෂය පාඩම් සහ ප්‍රශ්න පත්‍ර සූදානම් වෙමින්...</p>
-  </div>
-  
   <!-- Accessibility: Skip to Main Content -->
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] bg-gold-400 text-midnight-950 font-bold text-xs px-4 py-2 rounded-xl shadow-lg">
     Skip to content
@@ -173,25 +173,25 @@
 
     <!-- Print-Only Document Header -->
     <div class="print-only-header">
-      <div style="font-size: 18px; font-weight: 800;">IQ Guru (IQ ගුරු) — Study Summary & Analytics</div>
+      <div style="font-size: 18px; font-weight: 800;">IQ Guru (IQ ගුරු) — Study Summary &amp; Analytics</div>
       <div style="font-size: 12px; margin-top: 4px;">WhatsApp: 070 252 9347 • https://iq-guru-web.vercel.app</div>
     </div>
 
     <!-- Sticky Top Header -->
-    <header id="app-header" class="sticky top-0 z-40 bg-white/95 dark:bg-midnight-900/95 backdrop-blur-md border-b border-slate-200 dark:border-gold-400/20 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5">
+    <header id="app-header" class="sticky top-0 z-40 bg-white/95 dark:bg-midnight-900/95 backdrop-blur-md border-b border-slate-200 dark:border-gold-400/20 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
       <button onclick="handleBrandClick()" class="flex items-center gap-2.5 text-left min-w-0">
-  <img src="assets/logo.png" alt="IQ Guru"
-    class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-amber-400/80 shadow-md shrink-0" />
-  <div class="min-w-0">
-    <div class="flex items-center gap-1.5 leading-none">
-      <span class="text-sm sm:text-base font-extrabold tracking-tight text-amber-400">IQ GURU</span>
-      <span class="text-xs font-bold text-slate-300 hidden xs:inline">IQ ගුරු</span>
-    </div>
-    <div id="header-sub-badge" class="text-[10px] sm:text-[11px] font-semibold text-emerald-400 truncate mt-0.5">
-      Live Platform
-    </div>
-  </div>
-</button>
+        <img src="./assets/logo.png" alt="IQ Guru"
+          class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-amber-400/80 shadow-md shrink-0" />
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 leading-none">
+            <span class="text-sm sm:text-base font-extrabold tracking-tight text-amber-600 dark:text-amber-400 whitespace-nowrap">IQ GURU</span>
+            <span class="text-xs font-bold text-slate-600 dark:text-slate-300 hidden sm:inline whitespace-nowrap">IQ ගුරු</span>
+          </div>
+          <div id="header-sub-badge" class="text-[10px] sm:text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
+            Live Platform
+          </div>
+        </div>
+      </button>
 
       <!-- Right Controls: Language, Theme, XP, Admin, Logout -->
       <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -210,7 +210,7 @@
 
         <div id="header-xp-pill" class="hidden bg-amber-50 dark:bg-midnight-800 border border-amber-300 dark:border-gold-400/35 rounded-full px-2 py-1 items-center gap-1">
           <span class="text-amber-600 dark:text-gold-400 text-xs">⚡</span>
-          <span id="header-xp" class="text-[11px] font-extrabold text-slate-900 dark:text-white">0 XP</span>
+          <span id="header-xp" class="text-[11px] font-extrabold text-slate-900 dark:text-white whitespace-nowrap">0 XP</span>
         </div>
 
         <button id="header-admin-btn" onclick="openAdminModal()" aria-label="Admin Panel"
