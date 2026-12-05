@@ -74,7 +74,7 @@ const SUBJECT_DEFS = [
     badgeCls: 'bg-fuchsia-100 dark:bg-fuchsia-500/20 text-fuchsia-800 dark:text-fuchsia-300 border border-fuchsia-300/60 dark:border-fuchsia-400/30'
   },
   {
-    id: 'special', icon: '🏛️',
+    id: 'special', icon: '⚖️',
     si: 'විෂය විශේෂ', en: 'Special', ta: 'சிறப்பு',
     fullSi: 'විෂය විශේෂ', fullEn: 'Subject Special', fullTa: 'சிறப்புப் பாடம்',
     badgeCls: 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300 border border-orange-300/60 dark:border-orange-400/30'
@@ -325,7 +325,7 @@ function renderFullScreenExamLobby() {
             const subMeta = getSubjectMeta(p.subject || 'iq');
 
             return `
-              <article class="surface-card rounded-2xl p-4 flex flex-col justify-between gap-3.5 hover:border-amber-400/60 transition">
+              <article class="surface-card rounded-2xl p-4 flex flex-col h-full hover:border-amber-400/60 transition">
                 <div class="space-y-2">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-[10px] font-extrabold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded-md">${escapeHtml(p.paperType === 'past_paper' ? `${p.examCategory} ${p.examYear}` : p.examCategory)}</span>
@@ -334,7 +334,6 @@ function renderFullScreenExamLobby() {
                       ? `<span class="text-[10px] font-extrabold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-md">${locked ? '🔒 PRO' : 'PRO ✓'}</span>`
                       : `<span class="text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md">FREE</span>`
                     }
-                    ${p.bestPct >= 0 ? `<span class="text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 px-2 py-0.5 rounded-md">Best: ${p.bestPct}%</span>` : ''}
                   </div>
 
                   <h2 class="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">${escapeHtml(locTitle)}</h2>
@@ -345,23 +344,34 @@ function renderFullScreenExamLobby() {
                   </div>
                 </div>
 
-                ${locked ? `
-                  <button onclick="promptProUpgrade('${safeTitle}')"
-                    class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-700 dark:text-amber-300 text-xs font-extrabold hover:bg-amber-500/25 transition">
-                    🔒 ${escapeHtml(lbl('PRO ලබාගෙන විවෘත කරන්න', 'Unlock with PRO', 'PRO மூலம் திறக்கவும்'))}
-                  </button>
-                ` : `
-                  <div class="grid grid-cols-2 gap-2 pt-1">
-                    <button onclick="launchPastPaper('${escapeHtml(p.id)}', 'study')"
-                      class="py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-800 dark:text-sky-200 text-xs font-extrabold transition">
-                      📖 ${escapeHtml(lbl('Study Mode', 'Study Mode', 'பயிற்சி முறை'))}
+                <!-- Best Score Badge Slot (between Questions/Time and Action Buttons) -->
+                <div class="min-h-[24px] flex items-center mt-2 mb-2.5">
+                  ${p.bestPct >= 0 ? `
+                    <span class="inline-flex items-center gap-1 text-[10px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                      🏆 Best: ${p.bestPct}%
+                    </span>
+                  ` : ''}
+                </div>
+
+                <div class="mt-auto">
+                  ${locked ? `
+                    <button onclick="promptProUpgrade('${safeTitle}')"
+                      class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-700 dark:text-amber-300 text-xs font-extrabold hover:bg-amber-500/25 transition">
+                      🔒 ${escapeHtml(lbl('PRO ලබාගෙන විවෘත කරන්න', 'Unlock with PRO', 'PRO மூலம் திறக்கவும்'))}
                     </button>
-                    <button onclick="launchPastPaper('${escapeHtml(p.id)}', 'exam')"
-                      class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shadow-sm">
-                      ⏱️ ${escapeHtml(lbl('Exam Mode', 'Exam Mode', 'தேர்வு முறை'))}
-                    </button>
-                  </div>
-                `}
+                  ` : `
+                    <div class="grid grid-cols-2 gap-2">
+                      <button onclick="launchPastPaper('${escapeHtml(p.id)}', 'study')"
+                        class="py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-800 dark:text-sky-200 text-xs font-extrabold transition">
+                        📖 ${escapeHtml(lbl('Study Mode', 'Study Mode', 'பயிற்சி முறை'))}
+                      </button>
+                      <button onclick="launchPastPaper('${escapeHtml(p.id)}', 'exam')"
+                        class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shadow-sm">
+                        ⏱️ ${escapeHtml(lbl('Exam Mode', 'Exam Mode', 'தேர்வு முறை'))}
+                      </button>
+                    </div>
+                  `}
+                </div>
               </article>
             `;
           }).join('')}
