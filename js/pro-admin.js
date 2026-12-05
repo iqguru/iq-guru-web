@@ -272,70 +272,92 @@ export function renderProUpgrade() {
             </h2>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <!-- 3-Month Exam Pass (Highlighted First on Mobile for Best Value) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+            <!-- 3-Month Exam Pass -->
             <button type="button" onclick="setSelectedPlanType('3month')"
-              class="action-tile text-left rounded-2xl p-4 border-2 relative transition ${is3Month
+              class="action-tile h-full flex flex-col justify-between text-left rounded-2xl p-4 pt-5 border-2 relative transition ${is3Month
                 ? 'surface-card border-amber-400 gold-glow'
                 : 'surface-subtle border-slate-200 dark:border-slate-700/70 opacity-90 hover:opacity-100'}">
               <span class="absolute -top-2.5 right-3 gold-gradient text-midnight-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow">
                 🔥 ${escapeHtml(lbl('වැඩිම ඉතිරිය • Best Value', 'Best Value • Popular', 'அதிக சேமிப்பு • Best Value'))}
               </span>
 
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400">
-                  ${escapeHtml(lbl('3-මාසික විභාග සැලසුම • දින 90', '3-Month Exam Pass • 90 Days', '3-மாத தேர்வுத் திட்டம் • 90 நாட்கள்'))}
-                </span>
-                <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] font-extrabold shrink-0 ${is3Month ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-400 text-transparent'}">✓</span>
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400">
+                    ${escapeHtml(lbl('3-මාසික විභාග සැලසුම • දින 90', '3-Month Exam Pass • 90 Days', '3-மாத தேர்வுத் திட்டம் • 90 நாட்கள்'))}
+                  </span>
+                  <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] font-extrabold shrink-0 ${is3Month ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-400 text-transparent'}">✓</span>
+                </div>
+
+                <div class="flex items-baseline gap-2">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rs. ${threeMonthFinal.toLocaleString('en-US')}<span class="text-sm font-bold text-slate-400">/-</span></span>
+                  ${hasDiscount ? `<span class="text-xs line-through text-slate-400 font-bold">Rs. 2,200</span>` : `<span class="text-xs line-through text-slate-400 font-bold">Rs. 2,700</span>`}
+                </div>
+
+                <div class="inline-block bg-emerald-500/15 border border-emerald-400/35 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold px-2.5 py-1 rounded-lg leading-snug">
+                  ${escapeHtml(lbl(
+                    `මසකට රු. ${threeMonthPerMonth}/- • රු. ${threeMonthSavings}/- ඉතිරියක්`,
+                    `Only Rs. ${threeMonthPerMonth}/mo • Save Rs. ${threeMonthSavings}/-`,
+                    `மாதம் ரூ. ${threeMonthPerMonth}/- • ரூ. ${threeMonthSavings}/- சேமிப்பு`
+                  ))}
+                </div>
+
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed pt-0.5">
+                  ${escapeHtml(lbl('සියලුම විෂය පාඩම්, Past Papers සහ ආදර්ශ පත්‍ර දින 90කට පූර්ණව.', 'Full access to all Lessons, Past Papers & Model Papers for 90 days.', '90 நாட்களுக்கு அனைத்து பாடங்கள் & வினாத்தாள்களும்.'))}
+                </p>
               </div>
 
-              <div class="flex items-baseline gap-2 mt-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rs. ${threeMonthFinal.toLocaleString('en-US')}<span class="text-sm font-bold text-slate-400">/-</span></span>
-                ${hasDiscount ? `<span class="text-xs line-through text-slate-400 font-bold">Rs. 2,200</span>` : `<span class="text-xs line-through text-slate-400 font-bold">Rs. 2,700</span>`}
-              </div>
-
-              <div class="mt-1.5 inline-flex items-center gap-1 bg-emerald-500/15 border border-emerald-400/35 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold px-2 py-0.5 rounded-lg">
-                ${escapeHtml(lbl(
-                  `මසකට රු. ${threeMonthPerMonth}/- පමණයි • රු. ${threeMonthSavings}/- ඉතිරියක්`,
-                  `Only Rs. ${threeMonthPerMonth}/mo • Save Rs. ${threeMonthSavings}/-`,
-                  `மாதம் ரூ. ${threeMonthPerMonth}/- மட்டும் • ரூ. ${threeMonthSavings}/- சேமிப்பு`
-                ))}
-              </div>
-
-              <div class="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-[11px]">
-                <span class="text-slate-600 dark:text-slate-300 font-semibold">${escapeHtml(lbl('සියලුම පාඩම් + Past & Model Papers', 'All Lessons + Past & Model Papers', 'அனைத்து பாடங்கள் & வினாத்தாள்கள்'))}</span>
-                ${is3Month ? `<span class="font-extrabold text-amber-700 dark:text-amber-300 shrink-0">${escapeHtml(lbl('තෝරාගෙන ඇත ✓', 'Selected ✓', 'தேர்வு ✓'))}</span>` : ''}
+              <div class="mt-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-700/60">
+                <div class="w-full py-1.5 rounded-xl text-center text-[11px] font-extrabold transition ${is3Month
+                  ? 'bg-amber-400/20 border border-amber-400/60 text-amber-800 dark:text-amber-300'
+                  : 'bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300'}">
+                  ${is3Month
+                    ? `✓ ${escapeHtml(lbl('තෝරාගත් සැලසුම', 'Selected Plan', 'தேர்ந்தெடுத்த திட்டம்'))}`
+                    : `${escapeHtml(lbl('මෙම සැලසුම තෝරන්න →', 'Select This Plan →', 'இதைத் தேர்ந்தெடு →'))}`}
+                </div>
               </div>
             </button>
 
             <!-- Monthly Pass -->
             <button type="button" onclick="setSelectedPlanType('monthly')"
-              class="action-tile text-left rounded-2xl p-4 border-2 transition ${!is3Month
+              class="action-tile h-full flex flex-col justify-between text-left rounded-2xl p-4 pt-5 border-2 transition ${!is3Month
                 ? 'surface-card border-amber-400 gold-glow'
                 : 'surface-subtle border-slate-200 dark:border-slate-700/70 opacity-90 hover:opacity-100'}">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-extrabold text-slate-500 dark:text-slate-300">
-                  ${escapeHtml(lbl('මාසික සැලසුම • දින 30', 'Monthly Pass • 30 Days', 'மாதாந்திரத் திட்டம் • 30 நாட்கள்'))}
-                </span>
-                <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] font-extrabold shrink-0 ${!is3Month ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-400 text-transparent'}">✓</span>
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-extrabold text-slate-500 dark:text-slate-300">
+                    ${escapeHtml(lbl('මාසික සැලසුම • දින 30', 'Monthly Pass • 30 Days', 'மாதாந்திரத் திட்டம் • 30 நாட்கள்'))}
+                  </span>
+                  <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center text-[10px] font-extrabold shrink-0 ${!is3Month ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-slate-400 text-transparent'}">✓</span>
+                </div>
+
+                <div class="flex items-baseline gap-2">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rs. ${monthlyFinal.toLocaleString('en-US')}<span class="text-sm font-bold text-slate-400">/-</span></span>
+                  ${hasDiscount ? `<span class="text-xs line-through text-slate-400 font-bold">Rs. 900</span>` : ''}
+                </div>
+
+                <div class="inline-block bg-sky-500/15 border border-sky-400/30 text-sky-800 dark:text-sky-300 text-[11px] font-extrabold px-2.5 py-1 rounded-lg leading-snug">
+                  ${escapeHtml(lbl(
+                    `දිනකට රු. ${monthlyPerDay}/- පමණයි • ඉක්මන් පුහුණුවට`,
+                    `Only Rs. ${monthlyPerDay}/day • Fast Exam Sprint`,
+                    `நாளுக்கு ரூ. ${monthlyPerDay}/- மட்டுமே`
+                  ))}
+                </div>
+
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed pt-0.5">
+                  ${escapeHtml(lbl('සියලුම PRO පාඩම්, Past Papers සහ ආදර්ශ පත්‍ර දින 30කට.', 'Full PRO access to all Lessons & Papers for 30 days.', '30 நாட்களுக்கு முழு PRO அணுகல்.'))}
+                </p>
               </div>
 
-              <div class="flex items-baseline gap-2 mt-1.5">
-                <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rs. ${monthlyFinal.toLocaleString('en-US')}<span class="text-sm font-bold text-slate-400">/-</span></span>
-                ${hasDiscount ? `<span class="text-xs line-through text-slate-400 font-bold">Rs. 900</span>` : ''}
-              </div>
-
-              <div class="mt-1.5 inline-flex items-center gap-1 bg-sky-500/15 border border-sky-400/30 text-sky-800 dark:text-sky-300 text-[11px] font-extrabold px-2 py-0.5 rounded-lg">
-                ${escapeHtml(lbl(
-                  `දිනකට රු. ${monthlyPerDay}/- කට අඩුයි • ඉක්මන් විභාග පුහුණුවට`,
-                  `Less than Rs. ${monthlyPerDay}/day • Fast Exam Sprint`,
-                  `நாளுக்கு ரூ. ${monthlyPerDay}/- மட்டுமே`
-                ))}
-              </div>
-
-              <div class="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-[11px]">
-                <span class="text-slate-600 dark:text-slate-300 font-semibold">${escapeHtml(lbl('සියලුම PRO අංග දින 30කට සම්පූර්ණයි', 'Full PRO access for 30 days', '30 நாட்களுக்கு முழு PRO அணுகல்'))}</span>
-                ${!is3Month ? `<span class="font-extrabold text-amber-700 dark:text-amber-300 shrink-0">${escapeHtml(lbl('තෝරාගෙන ඇත ✓', 'Selected ✓', 'தேர்வு ✓'))}</span>` : ''}
+              <div class="mt-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-700/60">
+                <div class="w-full py-1.5 rounded-xl text-center text-[11px] font-extrabold transition ${!is3Month
+                  ? 'bg-amber-400/20 border border-amber-400/60 text-amber-800 dark:text-amber-300'
+                  : 'bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300'}">
+                  ${!is3Month
+                    ? `✓ ${escapeHtml(lbl('තෝරාගත් සැලසුම', 'Selected Plan', 'தேர்ந்தெடுத்த திட்டம்'))}`
+                    : `${escapeHtml(lbl('මෙම සැලසුම තෝරන්න →', 'Select This Plan →', 'இதைத் தேர்ந்தெடு →'))}`}
+                </div>
               </div>
             </button>
           </div>
