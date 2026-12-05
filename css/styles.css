@@ -333,3 +333,38 @@ html.dark .skeleton {
     color: #0B132B !important;
   }
 }
+
+/* =========================================================================
+   8. 3D Active Recall Flashcards Flip Animation
+   ========================================================================= */
+.fc-scene {
+  perspective: 1200px;
+}
+
+.fc-card {
+  position: relative;
+  width: 100%;
+  min-height: 250px;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fc-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.fc-face {
+  width: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.fc-front {
+  position: relative;
+}
+
+.fc-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
