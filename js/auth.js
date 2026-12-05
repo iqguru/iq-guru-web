@@ -1,5 +1,5 @@
 /*************************************************************************
- * IQ Guru (IQ ගුරු) — Deadlock-Free Auth, Full Trilingual Landing,
+ * IQ Guru (IQ ගුරු) — Deadlock-Free Auth, High-Conversion Trilingual Landing,
  *                     Auto Referral Claim & Asia/Colombo Daily Sync
  * File: js/auth.js
  *************************************************************************/
@@ -17,7 +17,7 @@ import {
 } from './security-supabase.js';
 
 import { EXAM_OPTIONS, getExamLabel } from './data.js';
-import { t } from './i18n.js';
+import { getLang, t } from './i18n.js';
 
 import {
   appState,
@@ -29,12 +29,23 @@ import {
   claimReferralCode,
   fetchUserExamAttempts,
   fetchLiveLeaderboard,
+  fetchTopicsCatalog,
+  fetchPastPapersCatalog,
   showToast,
   openModal,
   closeModal,
-  fetchTopicsCatalog,
   renderAppFooter
 } from './state-utils.js';
+
+function lbl(si, en, ta) {
+  const l = getLang();
+  return l === 'en' ? en : (l === 'ta' ? ta : si);
+}
+
+function normalizeExamOption(raw) {
+  const cleaned = String(raw || '').replace(/\s*2026\s*/g, '').trim();
+  return EXAM_OPTIONS.includes(cleaned) ? cleaned : 'General IQ';
+}
 
 function getColomboTodayStr() {
   try {
@@ -126,9 +137,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
     || email.split('@')[0]
     || 'Student_SL';
 
-  const metaExam = EXAM_OPTIONS.includes(session.user.user_metadata?.target_exam)
-    ? session.user.user_metadata.target_exam
-    : 'General IQ';
+  const metaExam = normalizeExamOption(session.user.user_metadata?.target_exam);
 
   let shouldAutoClaimRef = '';
 
@@ -196,7 +205,7 @@ export async function handleSignedInSession(session, { force = false } = {}) {
     }
 
     const colomboToday = getColomboTodayStr();
-    const safeExam = EXAM_OPTIONS.includes(profile.target_exam) ? profile.target_exam : 'General IQ';
+    const safeExam = normalizeExamOption(profile.target_exam);
 
     appState.user = {
       id: uid,
@@ -221,14 +230,14 @@ export async function handleSignedInSession(session, { force = false } = {}) {
 
     appState.lastSyncedUid = uid;
 
-    // Check if an incoming referral code is waiting to be claimed automatically
     const pendingRef = getPendingReferralCode();
     if (pendingRef && !appState.user.referredBy && !appState.user.hasPaidPro && pendingRef !== appState.user.referralCode) {
       shouldAutoClaimRef = pendingRef;
-      }
+    }
 
     const tasks = [
       fetchTopicsCatalog(),
+      fetchPastPapersCatalog(),
       fetchUserExamAttempts(uid),
       fetchLiveLeaderboard(uiState.rankFilter)
     ];
@@ -312,7 +321,8 @@ export async function handleEmailAuth(e) {
     if (uiState.authMode === 'signup') {
       const nickname = ((document.getElementById('auth-nickname')?.value || '').trim() || email.split('@')[0]).slice(0, 32);
       const examSelect = document.getElementById('auth-exam')?.value;
-      const targetExam = EXAM_OPTIONS.includes(examSelect) ? examSelect : 'General IQ';
+      const targetExam = normalizeExamOption(examSelect);
+
       const { data: isAvail } = await sb.rpc('check_nickname_available', { p_nickname: nickname });
       if (isAvail === false) {
         showToast('මෙම Nickname එක දැනටමත් භාවිතයේ ඇත. කරුණාකර වෙනත් නමක් යොදන්න.', 'error', 4000);
@@ -322,6 +332,7 @@ export async function handleEmailAuth(e) {
         }
         return;
       }
+
       const { data, error } = await sb.auth.signUp({
         email,
         password,
@@ -397,7 +408,7 @@ export async function confirmLogoutNow() {
 }
 
 /*************************************************************************
- * 3. TRILINGUAL EYE-CATCHING HERO LANDING & CLEAN 404 PAGE
+ * 3. HIGH-CONVERSION ALL-IN-ONE LANDING / LOGIN PAGE & CLEAN 404 PAGE
  *************************************************************************/
 export function render404Page() {
   return `
@@ -419,50 +430,133 @@ export function renderLandingLogin() {
   const isSignup = uiState.authMode === 'signup';
   const pendingRef = getPendingReferralCode();
 
+  const examPills = [
+    'SLAS', 'MSO',
+    lbl('සුරාබදු', 'Excise', 'மதுவரி'),
+    lbl('පුස්තකාල', 'Librarian', 'நூலகர்'),
+    'IRD', 'SLFS',
+    lbl('බැංකු', 'Banking', 'வங்கி'),
+    lbl('නීති ප්‍රවේශ', 'Law', 'சட்டம்')
+  ];
+
+  const insideFeatures = [
+    {
+      icon: '📖',
+      title: lbl('විෂය පාඩම් & කෙටි ක්‍රම', 'Subject Lessons & Shortcuts', 'பாடங்கள் & குறுக்குவழிகள்'),
+      desc: lbl(
+        'IQ, සාමාන්‍ය දැනීම, භාෂාව සහ විෂය විශේෂ කෙටි ක්‍රම පියවරෙන් පියවර.',
+        'Step-by-step shortcuts for IQ, GK, Language & Exam-specific subjects.',
+        'IQ, பொது அறிவு, மொழி & சிறப்புப் பாடங்களின் குறுக்குவழிகள்.'
+      )
+    },
+    {
+      icon: '📜',
+      title: lbl('සැබෑ Past Papers & ආදර්ශ පත්‍ර', 'Past Papers & 50-MCQ Model Papers', 'கடந்தகால & மாதிரி வினாத்தாள்கள்'),
+      desc: lbl(
+        'Study Mode හි ක්ෂණික විවරණ සහ Real Exam Mode හි සැබෑ කාල-සීමිත පෙරහුරු.',
+        'Instant explanations in Study Mode or realistic timed tests in Exam Mode.',
+        'பயிற்சி முறையில் உடனடி விளக்கம் மற்றும் நேரத் தேர்வு பயிற்சி.'
+      )
+    },
+    {
+      icon: '⚡',
+      title: lbl('Daily 5-Min Challenge & ඉලක්කය', 'Daily 5-Min Challenge & Goal', 'தினசரி 5-நிமிட சவால்'),
+      desc: lbl(
+        'දිනපතා මිනිත්තු 5න් Streak රැකගෙන වේගය හා මතකය දිනෙන් දින ඉහළ නංවන්න.',
+        'Keep your study streak alive in 5 minutes a day with daily question targets.',
+        'தினமும் 5 நிமிடங்களில் உங்கள் வேகத்தையும் திறனையும் உயர்த்துங்கள்.'
+      )
+    },
+    {
+      icon: '🧠',
+      title: lbl('Smart Mistake Bank', 'Smart Mistake Bank', 'தவறுகள் வங்கி (Mistake Bank)'),
+      desc: lbl(
+        'ඔබට වැරදුණු සෑම ප්‍රශ්නයක්ම ස්වයංක්‍රීයව සුරැකී නැවත පුහුණු වීමට ඉඩ සලසයි.',
+        'Automatically collects every wrong answer so you master weak areas fast.',
+        'தவறான விடைகள் தானாகவே சேமிக்கப்பட்டு மீண்டும் பயிற்சி செய்ய உதவும்.'
+      )
+    },
+    {
+      icon: '🏆',
+      title: lbl('Weekly Live Scoreboard', 'Weekly Live Scoreboard', 'வாராந்திர தரவரிசை'),
+      desc: lbl(
+        'ලංකාව පුරා විභාග අපේක්ෂකයින් සමඟ XP, වේගය සහ නිරවද්‍යතාව සසඳා බලන්න.',
+        'Compare your XP, speed, and accuracy against candidates islandwide.',
+        'நாடளாவிய தேர்வர்களுடன் உங்கள் மதிப்பெண் மற்றும் வேகத்தை ஒப்பிடுங்கள்.'
+      )
+    },
+    {
+      icon: '🌐',
+      title: lbl('භාෂා 3න්ම • ඕනෑම උපාංගයකින්', 'Trilingual • Mobile & Desktop', 'மும்மொழி • எந்த சாதனத்திலும்'),
+      desc: lbl(
+        'සිංහල, ඉංග්‍රීසි සහ දෙමළ භාෂාවන් අතර ඕනෑම මොහොතක මාරු විය හැක.',
+        'Switch seamlessly between Sinhala, English, and Tamil anytime, anywhere.',
+        'சிங்களம், ஆங்கிலம், தமிழ் என எப்போது வேண்டுமானாலும் மாற்றலாம்.'
+      )
+    }
+  ];
+
+  const freePerks = [
+    lbl('නොමිලේ IQ පාඩම් 5 (ප්‍රශ්න 150+)', '5 Free IQ Masterclasses (150+ MCQs)', '5 இலவச IQ பாடங்கள் (150+ வினாக்கள்)'),
+    lbl('නොමිලේ Past & Model Papers', 'Free Past & Model Papers', 'இலவச கடந்தகால & மாதிரி வினாத்தாள்கள்'),
+    lbl('Daily Challenge + Mistake Bank', 'Daily Challenge + Mistake Bank', 'தினசரி சவால் + தவறுகள் வங்கி')
+  ];
+
   return `
-    <div class="px-4 sm:px-6 py-5 space-y-5 animate-fade-up">
+    <div class="px-4 sm:px-5 pt-4 pb-28 space-y-5 animate-fade-up">
       ${pendingRef ? `
-        <div class="bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-400 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900 dark:text-emerald-200 text-center shadow-sm">
-          ${escapeHtml(t('ref_banner_landing', { code: pendingRef }))}
+        <div class="bg-emerald-50 dark:bg-emerald-950/75 border border-emerald-400 rounded-2xl px-4 py-3 text-xs font-extrabold text-emerald-900 dark:text-emerald-200 text-center shadow-sm">
+          🎉 ${escapeHtml(t('ref_banner_landing', { code: pendingRef }))}
         </div>
       ` : ''}
 
-      <!-- Eye-Catching Atmospheric Hero Banner -->
-      <section class="hero-banner rounded-3xl p-5 sm:p-6 text-center text-white">
-        <div class="relative z-10">
-          <span class="inline-flex items-center gap-1.5 bg-gold-400/15 border border-gold-400/40 text-gold-300 text-[11px] font-bold px-3 py-1 rounded-full">
-            <span>🇱🇰</span><span>${escapeHtml(t('hero_badge'))}</span>
+      <!-- 1. All-in-One Hero Pitch Banner -->
+      <section class="hero-banner rounded-3xl p-5 sm:p-6 text-center text-white space-y-4">
+        <div class="relative z-10 flex flex-col items-center space-y-3">
+          <div class="relative flex items-center justify-center">
+            <div class="absolute w-24 h-24 rounded-full bg-amber-400/20 blur-xl"></div>
+            <img src="./assets/logo.png" alt="IQ Guru"
+              class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-2 ring-amber-400 shadow-[0_0_24px_rgba(245,197,66,0.35)]" />
+          </div>
+
+          <span class="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-extrabold px-3 py-1 rounded-full">
+            <span>🇱🇰</span>
+            <span>${escapeHtml(lbl('ශ්‍රී ලංකා රජයේ තරග විභාග All-in-One පුහුණු වේදිකාව', 'Sri Lanka All-in-One Gov Exam Prep Platform', 'இலங்கை அரசுப் போட்டித் தேர்வு All-in-One தளம்'))}</span>
           </span>
 
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mt-3">
-            ${escapeHtml(t('hero_title_1'))} — <span class="text-gold-400">${escapeHtml(t('hero_title_2'))}</span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug max-w-lg">
+            ${escapeHtml(lbl('රජයේ ඕනෑම තරග විභාගයක් ජයගන්න —', 'Ace Any Sri Lankan Gov Exam —', 'எந்த அரசுப் போட்டித் தேர்வையும் வெல்லுங்கள் —'))}
+            <span class="text-amber-300">IQ Guru</span>
+            ${escapeHtml(lbl(' සමඟ', '', ' உடன்'))}
           </h1>
-          <p class="text-xs sm:text-sm text-slate-200/90 mt-2 max-w-md mx-auto leading-relaxed">
-            ${escapeHtml(t('hero_sub'))}
+
+          <p class="text-xs sm:text-sm text-slate-200/90 max-w-md leading-relaxed">
+            ${escapeHtml(lbl(
+              'බුද්ධි පරීක්ෂණය (IQ), සාමාන්‍ය දැනීම (GK), භාෂාව, සැබෑ Past Papers සහ ප්‍රශ්න 50 ආදර්ශ පත්‍ර — සියල්ල එකම ඇප් එකකින්.',
+              'IQ, General Knowledge, Language, Official Past Papers & Full 50-MCQ Model Papers — all in one smart exam platform.',
+              'நுண்ணறிவு (IQ), பொது அறிவு (GK), மொழி, கடந்தகால & மாதிரி வினாத்தாள்கள் — அனைத்தும் ஒரே தளத்தில்.'
+            ))}
           </p>
 
-          <div class="grid grid-cols-3 gap-2 mt-4">
-            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
-              <div class="text-lg">📚</div>
-              <div class="text-[11px] font-bold text-gold-300 mt-0.5 truncate">${escapeHtml(t('feat_theory'))}</div>
-            </div>
-            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
-              <div class="text-lg">⏱️</div>
-              <div class="text-[11px] font-bold text-emerald-300 mt-0.5 truncate">${escapeHtml(t('feat_paper'))}</div>
-            </div>
-            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl py-2.5 px-2">
-              <div class="text-lg">🏆</div>
-              <div class="text-[11px] font-bold text-sky-300 mt-0.5 truncate">${escapeHtml(t('feat_rank'))}</div>
-            </div>
+          <!-- Supported Exam Pills -->
+          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1 max-w-md">
+            ${examPills.map(ex => `
+              <span class="text-[10px] font-extrabold bg-white/10 border border-white/15 text-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(ex)}</span>
+            `).join('')}
           </div>
         </div>
       </section>
 
-      <!-- Clean Focused Auth Card -->
-      <section class="surface-card rounded-3xl p-5 sm:p-6 max-w-md mx-auto">
-        <h2 class="text-base font-extrabold text-slate-900 dark:text-white text-center mb-4">
-          ${escapeHtml(isSignup ? t('signup_title') : t('login_title'))}
-        </h2>
+      <!-- 2. Focused Sign In / Free Sign Up Card (Immediate Above-the-Fold Access) -->
+      <section class="surface-card rounded-3xl p-5 sm:p-6 max-w-md mx-auto space-y-4">
+        <div class="text-center space-y-1">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+            ${escapeHtml(isSignup ? t('signup_title') : t('login_title'))}
+          </h2>
+          <p class="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">
+            ✨ ${escapeHtml(lbl('නොමිලේ ආරම්භ කරන්න • කාඩ්පත් අවශ්‍ය නැත • Auto-Charge නැත', 'Start Free Today • No Card Needed • No Auto-Charge', 'இலவசமாகத் தொடங்குங்கள் • கார்டு தேவையில்லை'))}
+          </p>
+        </div>
 
         <button onclick="handleGoogleLogin()"
           class="w-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 font-extrabold text-sm py-3 px-4 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2.5">
@@ -475,13 +569,13 @@ export function renderLandingLogin() {
           <span>${escapeHtml(t('google_btn'))}</span>
         </button>
 
-        <div class="flex items-center gap-2 my-4">
+        <div class="flex items-center gap-2">
           <div class="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
           <span class="text-[11px] text-slate-400">${escapeHtml(t('or_email'))}</span>
           <div class="h-px bg-slate-200 dark:bg-slate-700 flex-1"></div>
         </div>
 
-        <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-midnight-950 p-1 rounded-xl mb-3.5">
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-midnight-950 p-1 rounded-xl">
           <button type="button" onclick="setAuthMode('signin')" class="py-1.5 rounded-lg text-xs font-extrabold transition ${!isSignup ? 'bg-white dark:bg-midnight-700 text-slate-900 dark:text-gold-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}">
             ${escapeHtml(t('signin_tab'))}
           </button>
@@ -494,14 +588,14 @@ export function renderLandingLogin() {
           ${isSignup ? `
             <div>
               <label for="auth-nickname" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('nickname_label'))}</label>
-              <input id="auth-nickname" type="text" required maxlength="32" placeholder="Kasun_MSO"
+              <input id="auth-nickname" type="text" required maxlength="32" placeholder="Kasun_SL"
                 class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none" />
             </div>
             <div>
               <label for="auth-exam" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${escapeHtml(t('exam_label'))}</label>
               <select id="auth-exam"
                 class="w-full bg-slate-50 dark:bg-midnight-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none">
-                ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}">${escapeHtml(getExamLabel(ex))}</option>`).join('')}
+                ${EXAM_OPTIONS.map(ex => `<option value="${escapeHtml(ex)}" ${ex === 'General IQ' ? 'selected' : ''}>${escapeHtml(getExamLabel(ex))}</option>`).join('')}
               </select>
             </div>
           ` : ''}
@@ -530,17 +624,49 @@ export function renderLandingLogin() {
           </button>
         </form>
 
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 text-center mt-3">
-          ${escapeHtml(t('security_note'))}
-        </p>
+        <!-- Free Starter Strip Inside Auth Card -->
+        <div class="bg-emerald-500/10 border border-emerald-400/30 rounded-2xl p-3 space-y-1.5">
+          <div class="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
+            🎁 ${escapeHtml(lbl('නොමිලේ ගිණුමෙන්ම ඔබට ලැබෙන දේ:', 'Included Free When You Join:', 'இலவச கணக்கில் உடனே கிடைப்பவை:'))}
+          </div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-700 dark:text-slate-200 font-medium">
+            ${freePerks.map(p => `<span>✓ ${escapeHtml(p)}</span>`).join('')}
+          </div>
+        </div>
       </section>
 
-      <!-- Separated Pricing & FAQ Trigger -->
-      <div class="text-center">
+      <!-- 3. What's Inside IQ Guru? — Clear 6-Feature Pitch Showcase -->
+      <section class="space-y-3">
+        <div class="text-center space-y-1">
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-400">
+            ${escapeHtml(lbl('ඇතුළේ මොනවද තියෙන්නේ?', "WHAT'S INSIDE IQ GURU", 'IQ GURU உள்ளே என்ன உள்ளது?'))}
+          </span>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+            ${escapeHtml(lbl('විභාග ජයග්‍රහණයට අවශ්‍ය සියල්ල එකම තැනකින්', 'Everything You Need to Pass in One Place', 'தேர்வில் வெல்லத் தேவையான அனைத்தும் ஒரே இடத்தில்'))}
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${insideFeatures.map(f => `
+            <div class="surface-card rounded-2xl p-4 flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-400/15 border border-amber-300/70 dark:border-amber-400/30 flex items-center justify-center text-xl shrink-0">
+                ${f.icon}
+              </div>
+              <div class="min-w-0 space-y-0.5">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug">${escapeHtml(f.title)}</h3>
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(f.desc)}</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+
+      <!-- 4. Pricing & FAQ Quick Button -->
+      <div class="text-center pt-1">
         <button onclick="openFaqModal()"
-          class="inline-flex items-center gap-2 surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 rounded-full px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+          class="inline-flex items-center gap-2 surface-subtle hover:border-amber-400 dark:hover:border-gold-400/50 rounded-full px-5 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
           <span>ℹ️</span>
-          <span>${escapeHtml(t('view_details_faq'))}</span>
+          <span>${escapeHtml(lbl('PRO ගාස්තු, බැංකු ගෙවීම් සහ නිතර අසන ප්‍රශ්න (FAQ)', 'PRO Pricing, Bank Transfer & FAQ', 'PRO கட்டணம் & அடிக்கடி கேட்கப்படும் கேள்விகள்'))}</span>
           <span class="text-amber-600 dark:text-gold-400">→</span>
         </button>
       </div>
