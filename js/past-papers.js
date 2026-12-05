@@ -70,7 +70,7 @@ const SUBJECT_DEFS = [
   {
     id: 'language', icon: '✍️',
     si: 'භාෂාව', en: 'Language', ta: 'மொழி',
-    fullSi: 'භාෂාව සහ අවබෝධය', fullEn: 'Language & Comp.', fullTa: 'மொழி & கிரகித்தல்',
+    fullSi: 'භාෂාව', fullEn: 'Language.', fullTa: 'மொழி & கிரகித்தல்',
     badgeCls: 'bg-fuchsia-100 dark:bg-fuchsia-500/20 text-fuchsia-800 dark:text-fuchsia-300 border border-fuchsia-300/60 dark:border-fuchsia-400/30'
   },
   {
