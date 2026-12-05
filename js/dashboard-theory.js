@@ -262,7 +262,7 @@ export function renderDashboard() {
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-400/15 border border-amber-300 dark:border-amber-400/30 flex items-center justify-center text-xl shrink-0">📖</div>
               <div class="min-w-0">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(lbl('විෂය පාඩම් & කෙටි ක්‍රම', 'Subject Lessons & Shortcuts', 'பாடங்கள் & குறுக்குவழிகள்'))}</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(lbl('විෂය පාඩම් & සටහන්', 'Subject Lessons & Shortcuts', 'பாடங்கள் & குறுக்குவழிகள்'))}</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(getDynamicTheorySubtitle(totalLessons))}</p>
               </div>
             </div>
