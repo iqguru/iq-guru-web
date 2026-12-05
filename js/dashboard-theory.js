@@ -77,7 +77,7 @@ const SUBJECT_BADGE_MAP = {
     cls: 'bg-fuchsia-100 dark:bg-fuchsia-500/20 text-fuchsia-800 dark:text-fuchsia-300 border border-fuchsia-300/60 dark:border-fuchsia-400/30'
   },
   special: {
-    icon: '🏛️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு',
+    icon: '⚖️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு',
     cls: 'bg-orange-100 dark:bg-orange-500/20 text-orange-800 dark:text-orange-300 border border-orange-300/60 dark:border-orange-400/30'
   }
 };
@@ -955,20 +955,18 @@ export function renderTheoryArena() {
             { id: 'iq', icon: '🧠', si: 'IQ', en: 'IQ', ta: 'IQ' },
             { id: 'gk', icon: '🌍', si: 'සාමාන්‍ය දැනීම', en: 'GK', ta: 'பொது அறிவு' },
             { id: 'language', icon: '✍️', si: 'භාෂාව', en: 'Language', ta: 'மொழி' },
-            { id: 'special', icon: '🏛️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு' }
+            { id: 'special', icon: '⚖️', si: 'විශේෂ', en: 'Special', ta: 'சிறப்பு' }
           ].map(s => {
             const cnt = s.id === 'all'
               ? catalog.length
               : catalog.filter(item => (item.subject || 'iq') === s.id).length;
+            if (cnt === 0 && s.id !== 'all') return '';
             const active = topicSubjectFilter === s.id;
-            const isEmpty = cnt === 0 && s.id !== 'all';
             return `
               <button onclick="setTopicSubjectFilter('${s.id}')"
                 class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${active
                   ? 'bg-sky-500 text-slate-950 border-sky-400 shadow-sm'
-                  : isEmpty
-                    ? 'bg-slate-100/50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 hover:border-slate-400'
-                    : 'surface-subtle text-slate-700 dark:text-slate-200 hover:border-sky-400'}">
+                  : 'surface-subtle text-slate-700 dark:text-slate-200 hover:border-sky-400'}">
                 ${s.icon} ${escapeHtml(lbl(s.si, s.en, s.ta))} (${cnt})
               </button>
             `;
@@ -1084,7 +1082,7 @@ function renderFilteredTopicCards() {
               ${topicSubjectFilter === 'all' ? `
                 <span class="inline-block text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${subBadge.cls}">${subBadge.icon} ${escapeHtml(lbl(subBadge.si, subBadge.en, subBadge.ta))}</span>
               ` : ''}
-              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2">${escapeHtml(locTitle)}</h2>
+              <h2 class="text-[13px] sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-3">${escapeHtml(locTitle)}</h2>
             </div>
           </div>
           ${topic.isPro
